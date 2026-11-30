@@ -115,8 +115,8 @@ function apObjChangeTypes(old,oldMeta,newText,newMeta){
  const before=apGuidedPairsFromMeta(oldMeta,old),after=newMeta.pairs||[];
  after.forEach(p=>{const q=before.find(x=>x.action===p.action);if(!q)out.push('Azione aggiunta: '+p.action+(p.tool?' ('+p.tool+')':''));else if((q.tool||'')!==(p.tool||''))out.push('Strumento di “'+p.action+'”: '+(q.tool||'—')+' → '+(p.tool||'—'))});
  before.forEach(q=>{if(!after.some(p=>p.action===q.action))out.push('Azione tolta: '+q.action)});
- const oldAlerts=(oldMeta?.alerts||[]).map(a=>a.date);
- (newMeta.alerts||[]).forEach(a=>{if(!oldAlerts.includes(a.date))out.push('Alert impostato per il '+d(a.date))});
+ const oldAlerts=(oldMeta?.alerts||[]).map(a=>a.date+'|'+(a.set_at||''));
+ (newMeta.alerts||[]).forEach(a=>{if(!oldAlerts.includes(a.date+'|'+(a.set_at||'')))out.push('Alert impostato per il '+d(a.date))});
  const oldChecks=Array.isArray(oldMeta?.checks)?oldMeta.checks:[];
  (newMeta.checks||[]).forEach(c=>{const o=oldChecks.find(x=>x.id===c.id);if(!o)out.push('CHECK del '+d(c.date)+' registrato');else if((c.history||[]).length>(o.history||[]).length)out.push('CHECK del '+d(c.date)+' modificato')});
  return out;
@@ -282,7 +282,13 @@ function apPlanOwner(){return String(document.getElementById('apOwner')?.value||
 const AP_ALERT_WINDOW_DAYS=7;
 function apToday(){return typeof isoDate==='function'?isoDate(new Date()):new Date().toISOString().slice(0,10)}
 function apDayDiff(a,b){const x=Date.parse(a+'T12:00:00Z'),y=Date.parse(b+'T12:00:00Z');return Number.isFinite(x)&&Number.isFinite(y)?Math.round((x-y)/86400000):null}
-function apAlertLatest(alerts){return (Array.isArray(alerts)?alerts:[]).map(a=>String(a.date||'')).filter(Boolean).sort().pop()||''}
+/* Un alert impostato DOPO sostituisce quelli ancora in programma (data successiva al
+   giorno in cui e' stato impostato il nuovo): cambiare la data = impostarne uno nuovo.
+   Lo storico li conserva tutti; i sostituiti non inviano email e non contano nel badge. */
+function apIsoDay(iso){const t=new Date(String(iso||''));if(!Number.isFinite(t.getTime()))return '';return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
+function apAlertReplacedBy(a,alerts){let by=null;if(!a?.set_at)return null;/* alert storici senza data di impostazione: restano validi */(Array.isArray(alerts)?alerts:[]).forEach(b=>{if(b===a||!b?.set_at||String(b.set_at)<=String(a.set_at))return;const day=apIsoDay(b.set_at);if(day&&String(a.date||'')>day&&(!by||String(b.set_at)<String(by.set_at)))by=b});return by}
+function apAlertsActive(alerts){const list=Array.isArray(alerts)?alerts:[];return list.filter(a=>a&&a.date&&!apAlertReplacedBy(a,list))}
+function apAlertLatest(alerts){return apAlertsActive(alerts).map(a=>String(a.date||'')).filter(Boolean).sort().pop()||''}
 function apAlertMatch(alertDate,checks){
  let best=null;(Array.isArray(checks)?checks:[]).forEach(c=>{if(c.saved===false||!c.date)return;const d=apDayDiff(c.date,alertDate);if(d!==null&&(best===null||Math.abs(d)<Math.abs(best.diff)))best={diff:d,date:c.date}});
  return best;
@@ -292,15 +298,15 @@ function apAlertColor(diff){
  const hue=Math.round(125*(1-Math.abs(diff)/AP_ALERT_WINDOW_DAYS));
  return {hue,bg:'hsl('+hue+' 70% 91%)',fg:'hsl('+hue+' 62% 27%)'};
 }
-function apAlertsExpired(alerts,today=apToday()){return (Array.isArray(alerts)?alerts:[]).filter(a=>a.date&&a.date<=today).slice().sort((a,b)=>b.date.localeCompare(a.date))}
+function apAlertsExpired(alerts,today=apToday()){return apAlertsActive(alerts).filter(a=>a.date&&a.date<=today).slice().sort((a,b)=>b.date.localeCompare(a.date))}
 /* Storico: tutti gli alert, dal piu' recente. Quelli scaduti hanno il colore
    della distanza dal CHECK; quelli futuri sono neutri (in programma). */
 function apAlertsHtml(data){
  const today=apToday(),latest=apAlertLatest(data.alerts),expired=apAlertsExpired(data.alerts,today),open=!!data.alertHistoryOpen;
  const all=(data.alerts||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
- const storico=all.map(a=>{const due=a.date<=today,m=due?apAlertMatch(a.date,data.checks):null,c=due?apAlertColor(m?.diff):{bg:'#f1f3f5',fg:'#44505d'};
-  const esito=!due?'In programma':m&&Math.abs(m.diff)<=AP_ALERT_WINDOW_DAYS?'CHECK '+apCheckDateLabel(m.date)+(m.diff===0?' · stesso giorno':' · '+(m.diff>0?'+':'−')+Math.abs(m.diff)+' gg'):'Nessun CHECK entro '+AP_ALERT_WINDOW_DAYS+' giorni';
-  return '<li class="ap-alert-row'+(due?'':' is-future')+'" style="background:'+c.bg+';color:'+c.fg+'"><div class="ap-alert-row-head"><strong>ALERT '+apCheckDateLabel(a.date)+'</strong><span>'+esito+'</span></div>'
+ const storico=all.map(a=>{const rep=apAlertReplacedBy(a,data.alerts),due=!rep&&a.date<=today,m=due?apAlertMatch(a.date,data.checks):null,c=due?apAlertColor(m?.diff):{bg:'#f1f3f5',fg:'#44505d'};
+  const esito=rep?'Sostituito dall’alert del '+apCheckDateLabel(rep.date):!due?'In programma':m&&Math.abs(m.diff)<=AP_ALERT_WINDOW_DAYS?'CHECK '+apCheckDateLabel(m.date)+(m.diff===0?' · stesso giorno':' · '+(m.diff>0?'+':'−')+Math.abs(m.diff)+' gg'):'Nessun CHECK entro '+AP_ALERT_WINDOW_DAYS+' giorni';
+  return '<li class="ap-alert-row'+(rep?' is-replaced':due?'':' is-future')+'" style="background:'+c.bg+';color:'+c.fg+'"><div class="ap-alert-row-head"><strong>ALERT '+apCheckDateLabel(a.date)+'</strong><span>'+esito+'</span></div>'
    +'<div class="ap-alert-row-next"><b>NEXT STEPS:</b> '+(a.next_steps?esc(a.next_steps):'—')+'</div>'
    +'<div class="ap-alert-row-by">Inserito da '+esc(a.by||'—')+(a.set_at?' · '+esc(apCheckStamp(a.set_at)):'')+'</div></li>'}).join('');
  return '<section class="ap-alert-box"><div class="ap-alert-head"><h5>IMPOSTA ALERT PROSSIMO CHECK</h5>'
@@ -309,7 +315,7 @@ function apAlertsHtml(data){
   +'<label class="ap-alert-field ap-alert-next">NEXT STEPS<textarea id="apAlertNext" rows="2" maxlength="500" placeholder="Cosa verificare al prossimo check"></textarea></label>'
   +'<div class="ap-alert-buttons"><button type="button" class="btn small primary" id="apAlertSetBtn">IMPOSTA ALERT</button>'
   +'<button type="button" class="btn small" id="apAlertHistoryBtn" aria-expanded="'+open+'">STORICO ALERT ('+all.length+')</button></div></div>'
-  +'<p class="ap-alert-note">Il giorno dell’alert il negozio riceve un’email e vede il badge su ACTION PLAN. Gli alert non si possono cancellare.</p>'
+  +'<p class="ap-alert-note">Il giorno dell’alert il negozio riceve un’email e vede il badge su ACTION PLAN. Per cambiare data imposta un nuovo alert: sostituisce quello in programma. Gli alert non si possono cancellare.</p>'
   +'<ul class="ap-alert-history'+(open?'':' hidden')+'">'+(storico||'<li class="ap-checks-empty">Nessun alert impostato.</li>')+'</ul>'
   +'</section>';
 }
@@ -318,9 +324,10 @@ function apAlertsWire(editor,data,draw){
  if(set)set.onclick=()=>{const d=editor.querySelector('#apAlertDate')?.value||'';
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast('Indica la data del prossimo check.',true);return}
   if(d<apToday()){toast('La data dell’alert non può essere nel passato.',true);return}
-  if(data.alerts.some(a=>a.date===d)){toast('Alert già impostato per questa data.',true);return}
+  if(apAlertsActive(data.alerts).some(a=>a.date===d)){toast('Alert già impostato per questa data.',true);return}
+  const pending=apAlertsActive(data.alerts).filter(a=>a.date>apToday()).map(a=>a.date).sort().pop()||'';
   const next=editor.querySelector('#apAlertNext')?.value.trim()||'';if(!next){toast('Scrivi i NEXT STEPS dell’alert.',true);return}
-  data.checks=apChecksRead(editor);data.alerts.push({date:d,set_at:new Date().toISOString(),next_steps:next,by:apUserLabel()});draw();toast('Alert impostato: '+apCheckDateLabel(d)+'. Salva l’Action Plan per attivarlo.')};
+  data.checks=apChecksRead(editor);data.alerts.push({date:d,set_at:new Date().toISOString(),next_steps:next,by:apUserLabel()});draw();toast('Alert impostato: '+apCheckDateLabel(d)+(pending?' (sostituisce quello del '+apCheckDateLabel(pending)+')':'')+'. Salva l’Action Plan per attivarlo.')};
  if(hist)hist.onclick=()=>{data.checks=apChecksRead(editor);data.alertHistoryOpen=!data.alertHistoryOpen;draw()};
 }
 /* Badge del menu ACTION PLAN (solo profilo NEGOZIO): conta gli obiettivi il cui
@@ -542,7 +549,7 @@ function apChecksWire(editor,data,draw){
   let nuovoAlert='';
   if(c.isNew){c.created_at=new Date().toISOString();delete c.isNew;
    const a=c.nextAlert;delete c.nextAlert;
-   if(a&&a.date&&Array.isArray(data.alerts)&&!data.alerts.some(x=>x.date===a.date)){data.alerts.push({date:a.date,set_at:new Date().toISOString(),next_steps:a.next,by:apUserLabel()});nuovoAlert=a.date}}
+   if(a&&a.date&&Array.isArray(data.alerts)&&!apAlertsActive(data.alerts).some(x=>x.date===a.date)){data.alerts.push({date:a.date,set_at:new Date().toISOString(),next_steps:a.next,by:apUserLabel()});nuovoAlert=a.date}}
   else if(c.snapshot){const changes=apCheckChanges(c.snapshot,c);if(changes.length)(c.history=c.history||[]).push({at:new Date().toISOString(),changes})}
   delete c.snapshot;c.saved=true;
   draw();
@@ -574,7 +581,7 @@ function apCheckValidate(c,today=apToday()){
 function apObjCardHtml(o,i,opts={}){
  const meta=apGuidedMeta(o.notes)||{},off=apObjDisabled(o),def=AP_GUIDED_KPIS.find(k=>k.id===meta.kpi),closed=!!opts.closed;
  const pairs=apChecksActivePairs(apGuidedPairsFromMeta(meta,o),(meta.checks||[]).map(c=>({...c,saved:true})));
- const alerts=(meta.alerts||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))),today=apToday(),next=alerts.filter(a=>a.date>=today)[0],lastDue=alerts.filter(a=>a.date<today).pop();
+ const alerts=apAlertsActive(meta.alerts).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))),today=apToday(),next=alerts.filter(a=>a.date>=today)[0],lastDue=alerts.filter(a=>a.date<today).pop();
  const checks=(meta.checks||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))),last=checks[0];
  const due=!next&&lastDue;
  return '<article class="action-obj-card ap-obj-card'+(off?' is-disabled':'')+'" data-ap-obj-card="'+i+'">'
@@ -643,32 +650,51 @@ function apCloseDelta(final,target){const f=Number(final),t=Number(target);if(!N
 function apCloseFmtDelta(d,unit){if(d===null||d===undefined)return '—';const sign=d>0?'+':d<0?'−':'±',abs=Math.abs(d),n=abs.toLocaleString('it-IT',{minimumFractionDigits:unit==='€'&&abs>=100?0:2,maximumFractionDigits:2});return sign+n+(unit==='%'?' pt':unit==='€'?' €':unit==='capi/scontrino'?' pz':unit?' '+unit:'')}
 function apCloseRows(plan){
  const saved=new Map((Array.isArray(plan?.close_results)?plan.close_results:[]).map(r=>[String(r.objective_id),r]));
- return (plan?.objectives||[]).filter(apObjActive).map(o=>{const m=apGuidedMeta(o.notes)||{},def=AP_GUIDED_KPIS.find(k=>k.id===m.kpi),r=saved.get(String(o.objective_id));
+ /* Piano non ancora chiuso: si propongono i valori consolidati inseriti dal negozio (COMPILA ESITO). */
+ const byStore=new Map((Array.isArray(plan?.store_results)?plan.store_results:[]).map(r=>[String(r.objective_id),r]));
+ return (plan?.objectives||[]).filter(apObjActive).map(o=>{const m=apGuidedMeta(o.notes)||{},def=AP_GUIDED_KPIS.find(k=>k.id===m.kpi),r=saved.get(String(o.objective_id))||(saved.size?null:byStore.get(String(o.objective_id)));
   return {o,meta:m,def,unit:def?.unit||'',ac:Number.isFinite(Number(m.ac))?Number(m.ac):null,target:m.target===''||m.target===undefined||m.target===null?null:Number(m.target),final:r?Number(r.final_value):null}});
 }
+/* NEGOZIO: COMPILA ESITO (consolidati + NOTE NEGOZIO) finche' il DM non chiude. */
+function apCanStoreEsito(plan){return currentUser?.role==='STORE'&&!!plan&&!plan.is_draft&&!plan.closed}
 function apCanClosePlan(plan){return currentUser?.role==='ADMIN'&&currentUser?.profile_role==='DM'&&!!plan&&!plan.is_draft&&(!plan.admin_id||String(plan.admin_id)===String(currentUser.admin_id))}
 function apOpenClosePage(plan,opts={}){
  if(!plan){toast('Action Plan non disponibile.',true);return}
- const edit=!opts.readOnly&&apCanClosePlan(plan),rows=apCloseRows(plan),today=apToday(),store=typeof actionPlanStoreLabel==='function'?actionPlanStoreLabel(plan.store_id,plan):'';
+ const mode=opts.readOnly?'view':apCanClosePlan(plan)?'dm':apCanStoreEsito(plan)?'store':'view',edit=mode!=='view',dmEdit=mode==='dm',storeEdit=mode==='store',rows=apCloseRows(plan),today=apToday(),store=typeof actionPlanStoreLabel==='function'?actionPlanStoreLabel(plan.store_id,plan):'';
+ const esitoBy=plan.store_esito_at?'Esito del negozio inserito'+(plan.store_esito_by?' da '+esc(plan.store_esito_by):'')+' il '+esc(apCheckStamp(plan.store_esito_at)):'';
  const row=(x,i)=>{const d=apCloseDelta(x.final,x.target),e=x.final===null||!Number.isFinite(x.final)?null:apCloseEsito(d.pct);
   return '<tr data-ap-close-row="'+i+'"><td><b>OBJ '+(i+1)+'</b><br>'+esc(x.o.objective_text||'')+'</td><td>'+(x.ac===null?'—':esc(apGuidedAmount(x.ac,x.unit)))+'</td><td><b>'+(x.target===null?'—':esc(apGuidedAmount(x.target,x.unit)))+'</b></td>'
    +'<td>'+(edit?'<input type="text" inputmode="decimal" data-ap-close-final value="'+(x.final===null||!Number.isFinite(x.final)?'':esc(String(x.final).replace('.',',')))+'" placeholder="Consolidato'+(x.unit?' ('+esc(x.unit)+')':'')+'" aria-label="Valore consolidato OBJ '+(i+1)+'">':'<b>'+(x.final===null||!Number.isFinite(x.final)?'—':esc(apGuidedAmount(x.final,x.unit)))+'</b>')+'</td>'
-   +'<td data-ap-close-delta class="'+(d.delta>0?'is-up':d.delta<0?'is-down':'')+'">'+(x.final===null?'—':esc(apCloseFmtDelta(d.delta,x.unit))+(d.pct!==null?' <small>('+(d.pct>=0?'+':'−')+Math.abs(d.pct).toLocaleString('it-IT',{maximumFractionDigits:1})+'%)</small>':''))+'</td>'
+   +'<td data-ap-close-delta class="'+(x.final===null?'':d.delta>0?'is-up':d.delta<0?'is-down':'')+'">'+(x.final===null?'—':esc(apCloseFmtDelta(d.delta,x.unit))+(d.pct!==null?' <small>('+(d.pct>=0?'+':'−')+Math.abs(d.pct).toLocaleString('it-IT',{maximumFractionDigits:1})+'%)</small>':''))+'</td>'
    +'<td data-ap-close-esito>'+(e?'<span class="ap-close-esito ap-close-'+e.cls+'"><span aria-hidden="true">'+e.emoji+'</span> '+esc(e.label)+'</span>':'—')+'</td></tr>'};
- const html='<div class="ap-close-page"><header class="apy-hero"><small>CHIUSURA ACTION PLAN</small><h3>'+(plan.closed?'Action Plan chiuso':'Verifica finale degli obiettivi')+'</h3><p>'+esc(store)+' · '+esc(actionPlanPeriodLabel(plan))+' · inizio '+esc(fmtDmy(plan.plan_date||''))+(plan.end_date?' · fine '+esc(fmtDmy(plan.end_date)):'')+(plan.closed?' · chiuso il '+esc(fmtDmy(plan.close_date||''))+(plan.closed_by?' da '+esc(plan.closed_by):''):'')+'</p></header>'
+ const html='<div class="ap-close-page"><header class="apy-hero"><small>'+(storeEdit?'ESITO ACTION PLAN':'CHIUSURA ACTION PLAN')+'</small><h3>'+(plan.closed?'Action Plan chiuso':storeEdit?'Compila l’esito degli obiettivi':'Verifica finale degli obiettivi')+'</h3><p>'+esc(store)+' · '+esc(actionPlanPeriodLabel(plan))+' · inizio '+esc(fmtDmy(plan.plan_date||''))+(plan.end_date?' · fine '+esc(fmtDmy(plan.end_date)):'')+(plan.closed?' · chiuso il '+esc(fmtDmy(plan.close_date||''))+(plan.closed_by?' da '+esc(plan.closed_by):''):'')+'</p></header>'
   +(rows.length?'<div class="ap-close-table-wrap"><table class="data-table ap-close-table"><thead><tr><th>Obiettivo</th><th>AC iniziale</th><th>Obiettivo fissato</th><th>Consolidato</th><th>Delta vs obiettivo</th><th>Esito</th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table></div>':'<div class="empty">Nessun obiettivo attivo.</div>')
   +'<p class="ap-close-legend">'+AP_CLOSE_SCALE.map(x=>x[1]+' '+x[2]+(Number.isFinite(x[0])?(x[0]>0?' (≥ +'+x[0]+'%)':x[0]===0?' (≥ 0%)':' (≥ '+x[0]+'%)'):' (oltre −15%)')).join(' · ')+'</p>'
-  +'<div class="ap-close-fields"><label>DATA DI CHIUSURA<input type="date" id="apCloseDate" value="'+esc(plan.close_date||today)+'" min="'+esc(plan.plan_date||'')+'"'+(edit?'':' disabled')+'></label>'
-  +'<label class="full">NOTA FINALE<textarea id="apCloseNote" rows="4" maxlength="4000" placeholder="Cosa ha funzionato, cosa portiamo nel prossimo Action Plan"'+(edit?'':' disabled')+'>'+esc(plan.close_note||'')+'</textarea></label></div>'
+  +'<div class="ap-close-fields'+(storeEdit?' no-date':'')+'">'+(storeEdit?'':'<label>DATA DI CHIUSURA<input type="date" id="apCloseDate" value="'+esc(plan.close_date||today)+'" min="'+esc(plan.plan_date||'')+'"'+(dmEdit?'':' disabled')+'></label>')
+  +'<label class="full">NOTE NEGOZIO<textarea id="apCloseStoreNote" rows="3" maxlength="4000" placeholder="'+(storeEdit?'Cosa ha funzionato in negozio, cosa è stato difficile':'Il negozio non ha inserito note')+'"'+(storeEdit?'':' disabled')+'>'+esc(plan.store_note||'')+'</textarea></label>'
+  +'<label class="full">NOTE DM<textarea id="apCloseNote" rows="4" maxlength="4000" placeholder="'+(dmEdit?'Cosa ha funzionato, cosa portiamo nel prossimo Action Plan':'Compilate dal DM alla chiusura')+'"'+(dmEdit?'':' disabled')+'>'+esc(plan.close_note||'')+'</textarea></label></div>'
+  +(storeEdit?'<p class="ap-close-info">Inserisci i valori CONSOLIDATI e le NOTE NEGOZIO. La chiusura dell’Action Plan e le NOTE DM restano al DM.'+(esitoBy?'<br>'+esitoBy+'.':'')+'</p>':dmEdit&&!plan.closed&&esitoBy?'<p class="ap-close-info">'+esitoBy+': i valori consolidati sono già proposti, verificali prima di chiudere.</p>':esitoBy&&!plan.closed?'<p class="ap-close-info">'+esitoBy+'.</p>':'')
   +(!plan.closed&&!edit?'<p class="ap-close-info">Il DM non ha ancora chiuso questo Action Plan.</p>':'')
-  +'<div class="modal-actions"><span class="spacer"></span><button type="button" class="btn" id="apCloseCancel">'+(edit?'Annulla':'Chiudi')+'</button>'+(edit?'<button type="button" class="btn primary" id="apCloseSave">'+(plan.closed?'AGGIORNA CHIUSURA':'CHIUDI ACTION PLAN')+'</button>':'')+'</div></div>';
- showModal('Chiusura Action Plan · '+store,html,true);document.querySelector('#modalRoot .modal')?.classList.add('ap-fullpage','ap-close-modal');
+  +'<div class="modal-actions"><span class="spacer"></span><button type="button" class="btn" id="apCloseCancel">'+(edit?'Annulla':'Chiudi')+'</button>'+(dmEdit?'<button type="button" class="btn primary" id="apCloseSave">'+(plan.closed?'AGGIORNA CHIUSURA':'CHIUDI ACTION PLAN')+'</button>':storeEdit?'<button type="button" class="btn primary" id="apCloseStoreSave">SALVA ESITO</button>':'')+'</div></div>';
+ showModal((storeEdit?'Esito Action Plan · ':'Chiusura Action Plan · ')+store,html,true);document.querySelector('#modalRoot .modal')?.classList.add('ap-fullpage','ap-close-modal');
  document.getElementById('apCloseCancel').onclick=()=>closeModal();
  if(!edit)return;
  const refresh=tr=>{const i=Number(tr.dataset.apCloseRow),x=rows[i],v=apYtdParse(tr.querySelector('[data-ap-close-final]').value);x.final=Number.isFinite(v)?v:null;const d=apCloseDelta(x.final,x.target),e=x.final===null?null:apCloseEsito(d.pct),dc=tr.querySelector('[data-ap-close-delta]');
-  dc.className=d.delta>0?'is-up':d.delta<0?'is-down':'';dc.innerHTML=x.final===null?'—':esc(apCloseFmtDelta(d.delta,x.unit))+(d.pct!==null?' <small>('+(d.pct>=0?'+':'−')+Math.abs(d.pct).toLocaleString('it-IT',{maximumFractionDigits:1})+'%)</small>':'');
+  dc.className=x.final===null?'':d.delta>0?'is-up':d.delta<0?'is-down':'';dc.innerHTML=x.final===null?'—':esc(apCloseFmtDelta(d.delta,x.unit))+(d.pct!==null?' <small>('+(d.pct>=0?'+':'−')+Math.abs(d.pct).toLocaleString('it-IT',{maximumFractionDigits:1})+'%)</small>':'');
   tr.querySelector('[data-ap-close-esito]').innerHTML=e?'<span class="ap-close-esito ap-close-'+e.cls+'"><span aria-hidden="true">'+e.emoji+'</span> '+esc(e.label)+'</span>':'—'};
  document.querySelectorAll('[data-ap-close-row]').forEach(tr=>tr.querySelector('[data-ap-close-final]').addEventListener('input',()=>refresh(tr)));
+ const keep=saved=>{actionPlanCache=actionPlanCache||{plans:[]};const k=actionPlanCache.plans.findIndex(p=>String(p.plan_id)===String(saved.plan_id));if(k>=0)actionPlanCache.plans[k]=saved;else actionPlanCache.plans.unshift(saved);actionPlanReportCache=null};
+ if(storeEdit){document.getElementById('apCloseStoreSave').onclick=async()=>{
+  const bad=[...document.querySelectorAll('[data-ap-close-row]')].findIndex(tr=>{const raw=tr.querySelector('[data-ap-close-final]').value.trim();return raw!==''&&!Number.isFinite(apYtdParse(raw))});
+  if(bad>=0){toast('Valore consolidato non valido per OBJ '+(bad+1)+'.',true);document.querySelectorAll('[data-ap-close-final]')[bad]?.focus();return}
+  document.querySelectorAll('[data-ap-close-row]').forEach(refresh);
+  const note=document.getElementById('apCloseStoreNote').value.trim();if(rows.every(x=>x.final===null)&&!note){toast('Inserisci almeno un valore consolidato o una nota.',true);return}
+  const btn=document.getElementById('apCloseStoreSave');btn.disabled=true;btn.textContent='Salvataggio…';
+  try{const saved=await window.agendaCloudApi.request('saveActionPlanEsito',{plan_id:plan.plan_id,store_note:note,results:rows.map(x=>({objective_id:x.o.objective_id,final_value:x.final===null?'':x.final}))});
+   if(!saved?.plan_id)throw new Error('Il server non ha confermato il salvataggio.');
+   keep(saved);closeModal(true);renderActionPlans();toast('Esito salvato. La chiusura resta al DM.');
+  }catch(err){toast(err.message||'Salvataggio non riuscito',true);if(btn.isConnected){btn.disabled=false;btn.textContent='SALVA ESITO'}}
+ };return}
  document.getElementById('apCloseSave').onclick=async()=>{
   document.querySelectorAll('[data-ap-close-row]').forEach(refresh);
   const missing=rows.findIndex(x=>x.final===null);if(missing>=0){toast('Inserisci il valore consolidato di OBJ '+(missing+1)+'.',true);document.querySelectorAll('[data-ap-close-final]')[missing]?.focus();return}
