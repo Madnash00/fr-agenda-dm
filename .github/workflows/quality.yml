@@ -98,6 +98,10 @@ jobs:
         run: node scripts/test-periodi-ferie-dm.mjs
       - name: Gestione Link
         run: node scripts/test-gestione-link.mjs
+      - name: Action Plan esito negozio
+        run: node scripts/test-action-plan-esito.mjs
+      - name: TEAM SYSTEM negozio
+        run: node scripts/test-negozio-teamsystem.mjs
       - name: Action Plan piena pagina, catalogo azioni, CHECK, chiusura
         run: node scripts/test-action-plan-chiusura.mjs
       - name: Gestione Profili · voci, collegamenti e descrizioni

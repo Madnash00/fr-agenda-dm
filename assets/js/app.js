@@ -83,7 +83,7 @@ function applyStoreMenuVisibility(){
 const PROFILE_MENU_GROUPS={
  RM:[['rm-calendar','RETAIL MANAGER',[['rmcalendar','Overview DM'],['dmholidays','Ferie DM']]],['rm-supervision','SUPERVISIONE',[['rmholidays','Report Ferie'],['rmovertime','Check Straordinari'],['rmactionplans','Action Plan']]],['links','COLLEGAMENTI',[['link-teamsystem','TEAM SYSTEM'],['link-wop','WOP'],['link-stockmonitor','STOCK MONITOR'],['link-sfstool','SFS TOOL'],['link-dmdashboard','DM DASHBOARD'],['link-visualdashboard','VISUAL DASHBOARD'],['link-sfsdashboard','SFS DASHBOARD']]]],
  DM:[['agenda','AGENDA DM',[['calendar','Calendario'],['agenda','Agenda'],['dmoverview','Overview DM'],['dmholidays','Ferie DM'],['report','Report Agenda']]],['store-holidays','FERIE NEGOZI',[['holidays','Planning Ferie'],['holidayperiods','Periodi Negozi'],['holidayconsolidated','Ferie Consolidate'],['holidayreport','Report Ferie']]],['store-overtime','STRAORDINARI NEGOZI',[['overtimecheck','Check Straordinari']]],['action-plans','ACTION PLAN',[['actionplans','Action Plan'],['actionplanreport','Report Action Plan']]],['settings','IMPOSTAZIONI',[['stores','Negozi'],['users','Account'],['audit','Audit & Export']]],['links','COLLEGAMENTI',[['link-teamsystem','TEAM SYSTEM'],['link-wop','WOP'],['link-stockmonitor','STOCK MONITOR'],['link-sfstool','SFS TOOL'],['link-dmdashboard','DM DASHBOARD'],['link-visualdashboard','VISUAL DASHBOARD'],['link-sfsdashboard','SFS DASHBOARD']]]],
- NEGOZIO:[['agenda','AGENDA DM',[['calendar','Calendario']]],['store-holidays','FERIE NEGOZI',[['holidays','Planning Ferie'],['holidayconsolidated','Ferie Consolidate']]],['store-overtime','STRAORDINARI NEGOZI',[['overtimecheck','Check Straordinari']]],['action-plans','ACTION PLAN',[['actionplans','Action Plan']]],['links','COLLEGAMENTI',[['link-wopstore','WOP · calendario']]]]
+ NEGOZIO:[['agenda','AGENDA DM',[['calendar','Calendario']]],['store-holidays','FERIE NEGOZI',[['holidays','Planning Ferie'],['holidayconsolidated','Ferie Consolidate']]],['store-overtime','STRAORDINARI NEGOZI',[['overtimecheck','Check Straordinari']]],['action-plans','ACTION PLAN',[['actionplans','Action Plan']]],['links','COLLEGAMENTI',[['link-teamsystem','TEAM SYSTEM'],['link-wopstore','WOP · calendario']]]]
 };
 /* Voci tecnicamente disponibili ma spente ad oggi: attivabili, non attive. Stessa
    regola del backend; serve anche quando il backend non conosce ancora la voce. */
@@ -355,7 +355,7 @@ async function refreshCloudState(){
   }
   if(currentUser?.role==='STORE'){
     const cal=await window.agendaCloudApi.request('getStoreCalendarContext',range);
-    setStoreMenuConfig(cal?.store_menu_config);profileMenuConfig=cal?.profile_menu_config||null;
+    setStoreMenuConfig(cal?.store_menu_config);profileMenuConfig=cal?.profile_menu_config||null;setAccountLinks({},cal?.account_link_defaults);
     setStoreCalendarContract(cal||{});
     const serverBuild=String(cal?.backend_build||'');if(serverBuild&&serverBuild!==EXPECTED_BACKEND_BUILD)console.warn('Versione backend diversa dal frontend:',serverBuild,'attesa:',EXPECTED_BACKEND_BUILD);
     app=mapCloudSnapshot(cal?.stores||[],[],cal?.regions||[],cal||{events:[]},[]);app.exports=[];calendarRangeFreshUntil.set(`${range.from}|${range.to}`,Date.now()+30000);setStoreCalendarContract(cal||{});ensureRegionColors();enforceStoreCalendarInvariant();return app;
