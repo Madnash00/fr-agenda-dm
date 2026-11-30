@@ -46,6 +46,8 @@ execFileSync(process.execPath,['scripts/test-snello.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-calendario-festivita.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-periodi-ferie-dm.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-gestione-link.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['scripts/test-action-plan-esito.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['scripts/test-negozio-teamsystem.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-action-plan-chiusura.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-gestione-profili.mjs'],{stdio:'inherit'});
 const html=read('index.html');
