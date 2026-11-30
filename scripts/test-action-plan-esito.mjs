@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const app=readFileSync('assets/js/app.js','utf8'),guided=readFileSync('assets/js/action-plan-guided.js','utf8'),api=readFileSync('assets/js/cloud-api.js','utf8');
-const ctx={Number,String,Math,Object,Array,Set,Map,JSON,console,Date,atob,btoa,encodeURIComponent,decodeURIComponent,currentUser:{display_name:'Dm Prova',role:'ADMIN'},isoDate:()=>'2026-11-30',esc:s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')};
+const ctx={Intl,Number,String,Math,Object,Array,Set,Map,JSON,console,Date,atob,btoa,encodeURIComponent,decodeURIComponent,currentUser:{display_name:'Dm Prova',role:'ADMIN'},isoDate:()=>'2026-11-30',esc:s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')};
 vm.createContext(ctx);
 vm.runInContext(app.slice(app.indexOf('const AP_YTD_DEF='),app.indexOf('function apYtdImpactChart(')).replace(/^const /gm,'var '),ctx);
 vm.runInContext(app.slice(app.indexOf('function apYtdRecapHtml('),app.indexOf('function apYtdReviewCharts(')),ctx);
@@ -36,6 +36,8 @@ const rows=ctx.apCloseRows({objectives:[{objective_id:'O1',objective_text:'CR',n
 assert.equal(rows[0].final,23.5,'il DM trova i consolidati del negozio già proposti');assert.equal(rows[1].final,null);
 const closed=ctx.apCloseRows({objectives:[{objective_id:'O1',objective_text:'CR',notes:''}],store_results:[{objective_id:'O1',final_value:23.5}],close_results:[{objective_id:'O1',final_value:21}]});
 assert.equal(closed[0].final,21,'dopo la chiusura valgono i valori del DM');
+assert.equal(ctx.apCloseRows({closed:true,objectives:[{objective_id:'O1',objective_text:'CR',notes:''}],store_results:[{objective_id:'O1',final_value:23.5}],close_results:[]})[0].final,null,'piano chiuso senza risultati DM: non si mostrano i valori del negozio come finali');
+assert.equal(ctx.apIsoDay('2026-11-29T23:30:00.000Z'),'2026-11-30','giorno in ora italiana');
 for(const x of ["'saveActionPlanEsito'",'id="apCloseStoreNote"','NOTE NEGOZIO','NOTE DM','SALVA ESITO',"' no-date'"])assert.ok(guided.includes(x),'maschera: '+x);
 assert.ok(app.includes('data-action-plan-store-esito="${p.plan_id}"')&&app.includes("canStoreEsito:currentUser?.role==='STORE'")&&app.includes("apOpenClosePage(planOf(b.dataset.actionPlanStoreEsito))"),'tasto COMPILA ESITO nella riga del negozio');
 assert.ok(api.includes("saveActionPlanEsito:['actionPlan','audit']"),'cache API');

@@ -285,7 +285,8 @@ function apDayDiff(a,b){const x=Date.parse(a+'T12:00:00Z'),y=Date.parse(b+'T12:0
 /* Un alert impostato DOPO sostituisce quelli ancora in programma (data successiva al
    giorno in cui e' stato impostato il nuovo): cambiare la data = impostarne uno nuovo.
    Lo storico li conserva tutti; i sostituiti non inviano email e non contano nel badge. */
-function apIsoDay(iso){const t=new Date(String(iso||''));if(!Number.isFinite(t.getTime()))return '';return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
+/* Giorno in ora italiana, come sul server (Europe/Rome). */
+function apIsoDay(iso){const t=new Date(String(iso||''));if(!Number.isFinite(t.getTime()))return '';try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(t)}catch(_){return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}}
 function apAlertReplacedBy(a,alerts){let by=null;if(!a?.set_at)return null;/* alert storici senza data di impostazione: restano validi */(Array.isArray(alerts)?alerts:[]).forEach(b=>{if(b===a||!b?.set_at||String(b.set_at)<=String(a.set_at))return;const day=apIsoDay(b.set_at);if(day&&String(a.date||'')>day&&(!by||String(b.set_at)<String(by.set_at)))by=b});return by}
 function apAlertsActive(alerts){const list=Array.isArray(alerts)?alerts:[];return list.filter(a=>a&&a.date&&!apAlertReplacedBy(a,list))}
 function apAlertLatest(alerts){return apAlertsActive(alerts).map(a=>String(a.date||'')).filter(Boolean).sort().pop()||''}
@@ -652,7 +653,7 @@ function apCloseRows(plan){
  const saved=new Map((Array.isArray(plan?.close_results)?plan.close_results:[]).map(r=>[String(r.objective_id),r]));
  /* Piano non ancora chiuso: si propongono i valori consolidati inseriti dal negozio (COMPILA ESITO). */
  const byStore=new Map((Array.isArray(plan?.store_results)?plan.store_results:[]).map(r=>[String(r.objective_id),r]));
- return (plan?.objectives||[]).filter(apObjActive).map(o=>{const m=apGuidedMeta(o.notes)||{},def=AP_GUIDED_KPIS.find(k=>k.id===m.kpi),r=saved.get(String(o.objective_id))||(saved.size?null:byStore.get(String(o.objective_id)));
+ return (plan?.objectives||[]).filter(apObjActive).map(o=>{const m=apGuidedMeta(o.notes)||{},def=AP_GUIDED_KPIS.find(k=>k.id===m.kpi),r=plan?.closed?saved.get(String(o.objective_id)):(saved.get(String(o.objective_id))||byStore.get(String(o.objective_id)));
   return {o,meta:m,def,unit:def?.unit||'',ac:Number.isFinite(Number(m.ac))?Number(m.ac):null,target:m.target===''||m.target===undefined||m.target===null?null:Number(m.target),final:r?Number(r.final_value):null}});
 }
 /* NEGOZIO: COMPILA ESITO (consolidati + NOTE NEGOZIO) finche' il DM non chiude. */
