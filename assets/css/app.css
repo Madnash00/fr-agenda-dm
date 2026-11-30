@@ -3045,3 +3045,22 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 #page-links .links-all input{width:auto;margin:0}
 #page-links .links-app-reset{border:0;background:none;padding:0;font:inherit;font-size:11px;color:#B5555A;text-decoration:underline;cursor:pointer}
 @media (max-width:760px){#page-links .links-admin-tools{grid-column:1/-1}}
+
+/* Action Plan · STEP 04: recap dei valori inseriti nelle maschere di analisi. */
+#actionPlanForm #ap-objectives-charts .apy-recap{width:100%;border-collapse:collapse;margin-top:8px;font-size:11px;font-variant-numeric:tabular-nums}
+#actionPlanForm #ap-objectives-charts .apy-recap :is(th,td){padding:4px 6px;border-bottom:1px solid #edf0f2;text-align:right;white-space:nowrap}
+#actionPlanForm #ap-objectives-charts .apy-recap thead th{font-size:9.5px;letter-spacing:.05em;color:#6b7782;font-weight:800;border-bottom:1px solid #dfe5ea}
+#actionPlanForm #ap-objectives-charts .apy-recap :is(thead th:first-child,tbody th){text-align:left;font-weight:800;color:#354351}
+#actionPlanForm #ap-objectives-charts .apy-recap tbody tr:last-child :is(th,td){border-bottom:0}
+#actionPlanForm #ap-objectives-charts .apy-recap .apy-recap-d.is-up{color:#1d7a3e;font-weight:700}
+#actionPlanForm #ap-objectives-charts .apy-recap .apy-recap-d.is-down{color:#b3261e;font-weight:700}
+#actionPlanForm #ap-objectives-charts .apy-recap-note{margin:4px 0 0;font-size:9.5px;color:#6b7782}
+#actionPlanForm #ap-objectives-charts .apy-recap-empty{margin:8px 0 0;font-size:11px;color:#6b7782}
+/* Alert sostituito da uno impostato dopo: resta nello storico, non parte. */
+.ap-alert-row.is-replaced{opacity:.72}
+.ap-alert-row.is-replaced .ap-alert-row-head strong{text-decoration:line-through}
+/* Chiusura/Esito: DATA · NOTE NEGOZIO · NOTE DM (il negozio non ha la data). */
+#modalRoot .ap-close-fields{grid-template-columns:200px minmax(0,1fr) minmax(0,1fr)}
+#modalRoot .ap-close-fields.no-date{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#modalRoot .ap-close-fields textarea:disabled{background:#f6f7f8;color:#44505d}
+@media(max-width:900px){#modalRoot .ap-close-fields,#modalRoot .ap-close-fields.no-date{grid-template-columns:minmax(0,1fr)}}
