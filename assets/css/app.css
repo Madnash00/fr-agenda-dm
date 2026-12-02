@@ -3064,3 +3064,9 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 #modalRoot .ap-close-fields.no-date{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 #modalRoot .ap-close-fields textarea:disabled{background:#f6f7f8;color:#44505d}
 @media(max-width:900px){#modalRoot .ap-close-fields,#modalRoot .ap-close-fields.no-date{grid-template-columns:minmax(0,1fr)}}
+
+/* INFO VARIE · SMARTWORKING (DM): chip blu con computer bianco. */
+.chip.smart-working,.calendar.transposed .event-chip.smart-working{background:#2563c9!important;color:#fff!important;border:0!important}
+.chip.smart-working .sw-icon,.event-chip.smart-working .sw-icon{width:12px;height:12px;display:block}
+.calendar.transposed .event-chip.smart-working{display:inline-flex;align-items:center;justify-content:center}
+.rm-cal-item.sw,:is(#page-rmcalendar,#page-dmoverview) .rm-cal-item.sw{background:#e6eefb;border-color:#c5d6f3;color:#1f4f9e}

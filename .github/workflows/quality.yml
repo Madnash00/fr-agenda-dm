@@ -102,6 +102,8 @@ jobs:
         run: node scripts/test-action-plan-esito.mjs
       - name: TEAM SYSTEM negozio
         run: node scripts/test-negozio-teamsystem.mjs
+      - name: Smartworking INFO VARIE
+        run: node scripts/test-smartworking.mjs
       - name: Action Plan piena pagina, catalogo azioni, CHECK, chiusura
         run: node scripts/test-action-plan-chiusura.mjs
       - name: Gestione Profili · voci, collegamenti e descrizioni
