@@ -11,7 +11,7 @@ const multi={id:'S1',name:'PISTOIA',active:true,linked_dms:[{admin_id:'ADM1',dis
 let h=ctx.storeStatusActionsHtml(multi);
 assert.ok(h.includes('data-store-off="all">DISATTIVA</button>')&&/data-store-off="me" +title=/.test(h)&&h.includes('resta attivo per Dm Due'),'negozio condiviso: entrambi i tasti attivi');
 h=ctx.storeStatusActionsHtml({id:'S2',name:'SIENA',active:true,linked_dms:[{admin_id:'ADM1'}]});
-assert.ok(/data-store-off="me" disabled/.test(h),'unico DM: DISATTIVA PER ME non disponibile');
+assert.ok(!/data-store-off="me"[^>]*disabled/.test(h)&&h.includes('resta disponibile per essere associato in futuro da un altro DM'),'unico DM: DISATTIVA PER ME sempre disponibile, il negozio resta associabile');
 assert.ok(ctx.storeStatusActionsHtml({id:'S3',active:false}).includes('data-store-on>RIATTIVA'),'negozio disattivo: RIATTIVA');
 const conf=grab('function storeConfirmDisattiva(');
 assert.ok(conf.includes("non sarà più visibile per nessun utente o DM")&&conf.includes("input.value.trim()!=='DISATTIVA'")&&conf.includes('Per confermare scrivi <b>DISATTIVA</b>'),'DISATTIVA: avviso e conferma scritta');
