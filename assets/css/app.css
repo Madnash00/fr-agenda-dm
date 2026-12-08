@@ -3075,3 +3075,21 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .store-off-box{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .store-off-box .btn[disabled]{opacity:.5;cursor:not-allowed}
 .store-off-help{margin:-2px 0 0;font-size:11px;line-height:1.45}
+
+/* NEGOZIO UNICO: negozio esistente (creazione/import) e negozi doppi (ADMIN). */
+.store-match-list{display:grid;gap:8px}
+.store-match{display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:start;padding:10px 12px;border:1px solid var(--line,#e2e6ea);border-radius:10px;cursor:pointer}
+.store-match.is-mine{cursor:default;background:#f6f7f8}
+.store-match strong{display:block;font-size:13px}
+.store-match small{display:block;font-size:11px;color:#5d6873;line-height:1.4}
+.store-match-dot{width:8px;height:8px;margin:5px 0 0 4px;border-radius:50%;background:#9aa5ae}
+.dup-list{display:grid;gap:10px;max-height:56vh;overflow:auto}
+.dup-group{border:1px solid var(--line,#e2e6ea);border-radius:10px;padding:10px 12px}
+.dup-group.is-conflict{background:#fff8ec;border-color:#f0d9a8}
+.dup-head{display:flex;gap:8px;align-items:center;cursor:pointer}
+.dup-head small{color:#5d6873}
+.dup-group ul{margin:6px 0 0 26px;padding:0;font-size:12px;display:grid;gap:3px}
+.import-link{display:flex;gap:5px;align-items:center;margin-top:4px;font-size:11px;white-space:nowrap}
+.dup-head input[type=checkbox],.store-match input[type=radio]{width:16px;height:16px;flex:0 0 16px;margin:2px 0 0;padding:0}
+.dup-head span{flex:1;min-width:0}
+#modalRoot label.dup-head{display:flex;flex-direction:row;align-items:center;gap:8px}
