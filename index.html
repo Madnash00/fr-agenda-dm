@@ -14,11 +14,11 @@
 <link rel="manifest" href="./manifest.webmanifest?v=r35">
 <title>AGENDA DM · Fiorella Rubino</title>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32-r35.png">
-<link rel="stylesheet" href="./assets/css/app.css?v=085d2e2049ecb20a">
+<link rel="stylesheet" href="./assets/css/app.css?v=f01a965e81631462">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script defer src="./assets/js/cloud-api.js?v=2cd51225ccce20b5"></script>
+<script defer src="./assets/js/cloud-api.js?v=ff2a7966177e178e"></script>
 <script defer src="./assets/js/action-plan-guided.js?v=d7322ba6f19d4c16"></script>
-<script defer src="./assets/js/app.js?v=97492fcfbf4ee763"></script>
+<script defer src="./assets/js/app.js?v=598923e221a36ee5"></script>
 <link rel="stylesheet" href="./assets/css/personnel-hours.css?v=cb3a6e4e680ccc68">
 <script defer src="./assets/js/ferie-dm.js?v=9b4e9ce0abcdce21"></script>
 <script defer src="./assets/js/personnel-hours.js?v=c73f5b2a4a224e50"></script>
@@ -148,7 +148,7 @@
 </section>
 <section id="page-stores" class="page">
  <div class="card region-store-page">
-  <div class="section-head"><div><h3>Negozi</h3><p class="muted">Crea nuovi punti vendita e assegna un colore pastello univoco a ciascuna regione.</p><p class="import-help">Import Excel: usa le colonne <strong>Negozio, Email, ID, PW, Regione</strong>. <strong>ID vale sia come Login sia come Codice Negozio.</strong> Se un negozio è già presente, la reimportazione aggiorna i campi forniti, comprese le credenziali; i campi vuoti rimangono invariati.</p></div><div style="display:flex;gap:8px"><button id="importStoresBtn" class="btn">IMPORTA NEGOZI DA EXCEL</button><button id="newStoreRegionBtn" class="btn primary">Nuovo negozio</button><input id="importStoresFile" type="file" accept=".xlsx,.xls,.csv" class="hidden"></div></div>
+  <div class="section-head"><div><h3>Negozi</h3><p class="muted">Crea nuovi punti vendita e assegna un colore pastello univoco a ciascuna regione.</p><p class="import-help">Import Excel: usa le colonne <strong>Negozio, Email, ID, PW, Regione</strong>. <strong>ID vale sia come Login sia come Codice Negozio.</strong> Se un negozio è già presente, la reimportazione aggiorna i campi forniti, comprese le credenziali; i campi vuoti rimangono invariati. Un negozio con la stessa <strong>EMAIL</strong>, lo stesso <strong>NOME</strong> o lo stesso <strong>LOGIN</strong> di uno già esistente non viene mai creato due volte: puoi solo aggiungere alla tua lista quello esistente.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="duplicateStoresBtn" class="btn super-admin-only hidden" type="button">NEGOZI DOPPI</button><button id="importStoresBtn" class="btn">IMPORTA NEGOZI DA EXCEL</button><button id="newStoreRegionBtn" class="btn primary">Nuovo negozio</button><input id="importStoresFile" type="file" accept=".xlsx,.xls,.csv" class="hidden"></div></div>
   <div class="region-store-grid">
    <div><div class="subsection-title">Regioni e colori</div><div id="regionsManager" class="region-manager"></div></div>
    <div><div class="subsection-title">Anagrafica negozi</div><div id="storesManager" class="table-scroll"></div></div>

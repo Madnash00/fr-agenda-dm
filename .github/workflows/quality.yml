@@ -106,6 +106,8 @@ jobs:
         run: node scripts/test-smartworking.mjs
       - name: Disattiva per me
         run: node scripts/test-disattiva-per-me.mjs
+      - name: Negozio unico
+        run: node scripts/test-negozio-unico.mjs
       - name: Action Plan piena pagina, catalogo azioni, CHECK, chiusura
         run: node scripts/test-action-plan-chiusura.mjs
       - name: Gestione Profili · voci, collegamenti e descrizioni
