@@ -11,6 +11,8 @@ const ctx={Number,String,Math,Object,Array,Set,Map,JSON,console,isFinite,Date,at
 vm.createContext(ctx);
 vm.runInContext(app.slice(app.indexOf('const AP_YTD_DEF='),app.indexOf('function apYtdImpactChart(')),ctx);
 vm.runInContext(guided.replace(/^const /gm,'var '),ctx);
+/* Data fissa: il test usa alert di novembre/dicembre 2026 e non deve dipendere dal giorno in cui gira. */
+vm.runInContext("apToday=function(){return '2026-11-23'}",ctx);
 
 // --- 1. TRAFFICO E CONVERSIONE: CR AC sotto INGRESSI, D CR a fianco ---
 assert.ok(app.includes("['02','Traffico e conversione',['visD','cr','crD']]"),'Ordine dei campi invariato');
