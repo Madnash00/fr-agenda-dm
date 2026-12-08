@@ -25,4 +25,14 @@ assert.ok(app.includes("${storeStatusActionsHtml(st)}<div style=\"display:flex;j
 assert.ok(app.includes("+(negSt?storeStatusActionsHtml(negSt):")&&app.includes("if(negSt)wireStoreStatusActions(negSt,"),'scheda Account del negozio');
 assert.ok(app.includes("request('unhideStoreForMe',{store_id:st.id})")&&app.includes('<td>${storeStatusBadge(st)}</td>')&&api.includes("unhideStoreForMe:['directory'"),'RIATTIVA PER ME e stato nella tabella Negozi');
 assert.ok(api.includes("hideStoreForMe:['directory','calendar','holiday','holidayConsolidated','overtime','actionPlan','audit']"),'cache API');
+// Colonna STATO dell elenco Account
+ctx.storeById=id=>({S1:{globally_active:true,hidden_for_me:false},S2:{globally_active:false},S3:{globally_active:true,hidden_for_me:true}})[id]||null;
+vm.runInContext(grab('function accountStatusBadge('),ctx);
+const badge=(u,role='NEGOZIO',pending=false)=>ctx.accountStatusBadge(u,role,pending);
+assert.ok(badge({store_id:'S1',active:1}).includes('status ok">ATTIVO<'),'Account · negozio attivo: ATTIVO verde');
+assert.ok(badge({store_id:'S2',active:0}).includes('status red">DISATTIVATO<'),'Account · negozio disattivato per tutti: DISATTIVATO rosso');
+assert.ok(badge({store_id:'S3',active:1}).includes('status off">DISATTIVATO PER ME<'),'Account · negozio disattivato per me: DISATTIVATO PER ME grigio');
+assert.ok(badge({active:0},'DM').includes('status red">DISATTIVATO<')&&badge({active:1},'DM').includes('status ok">ATTIVO<'),'Account · altri profili: ATTIVO / DISATTIVATO');
+assert.ok(badge({store_id:'S1',active:1},'NEGOZIO',true).includes('CREDENZIALI DA CONFIGURARE'),'credenziali mancanti: segnalate come prima');
+assert.ok(app.includes('<td>${accountStatusBadge(u,role,pending)}</td>'),'colonna STATO di Account usa le nuove etichette');
 console.log('PASS: DISATTIVA e DISATTIVA PER ME');
