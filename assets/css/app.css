@@ -3093,3 +3093,4 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .dup-head input[type=checkbox],.store-match input[type=radio]{width:16px;height:16px;flex:0 0 16px;margin:2px 0 0;padding:0}
 .dup-head span{flex:1;min-width:0}
 #modalRoot label.dup-head{display:flex;flex-direction:row;align-items:center;gap:8px}
+.status.red{background:#fdecea;color:#b3261e}
