@@ -35,3 +35,14 @@ I browser scaricano le risorse indipendentemente e le riutilizzano in cache quan
 **La configurazione GitHub Pages resta invariata.** L'azione GitHub verifica il codice: non modifica autonomamente la pubblicazione.
 
 La sicurezza dei dati e i permessi rimangono responsabilità del backend; leggere `SECURITY.md`.
+
+## Archivio su Google Drive
+
+Tutti i file e le cartelle Drive usati dal backend stanno in un'unica cartella, `AGENDA_DM_Database`, in Il mio Drive dell'account proprietario:
+
+- `AGENDA_DM_DATABASE`: il database, cioè il Google Sheet;
+- il progetto Apps Script del backend;
+- `AGENDA_DM_IMPORT_ARCHIVIO/DISTRETTO_<id>`: copie dei file Excel importati;
+- `STORICO_E_BACKUP`: backup e versioni iniziali, che l'app non usa.
+
+Il backend apre database e archivio per ID, quindi spostare o rinominare la cartella non interrompe l'app. Se l'archivio non esiste più, il backend lo ricrea dentro `AGENDA_DM_Database`. La funzione `organizzaDriveAgendaDM` del backend, lanciata dall'editor Apps Script, riporta tutto nella struttura. Si può eseguire più volte senza effetti collaterali.
