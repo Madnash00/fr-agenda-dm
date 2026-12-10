@@ -2073,7 +2073,6 @@ body.agenda-store-profile #page-actionplans .action-plan-list-card{border:1px so
 #actionPlanForm .ap-guided-choice input{width:15px;height:15px;flex:none;accent-color:#a04470}
 #actionPlanForm .ap-guided-other{margin-top:10px}
 #actionPlanForm .ap-guided-footer{margin-top:11px}
-#actionPlanForm #ap-objectives-page.ap-guided-editing>.apy-review-charts{display:none}
 #actionPlanForm #ap-objectives-page.ap-guided-editing .action-obj-list,#actionPlanForm #ap-objectives-page.ap-guided-editing .action-obj-section-head{display:none}
 #actionPlanForm #ap-objectives-page.ap-guided-editing>.modal-actions{display:none}
 @media(max-width:760px){#actionPlanForm .ap-guided-columns,#actionPlanForm .ap-guided-fields{grid-template-columns:1fr}#actionPlanForm .ap-guided-span{grid-column:auto}#actionPlanForm #ap-objectives-page>.apy-review-charts{grid-template-columns:1fr}}
@@ -3221,3 +3220,10 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
  #actionPlanForm>.modal-actions .btn,#ap-objectives-page>.modal-actions .btn{width:100%;margin:0}
 }
 @media (max-width:760px){#actionPlanForm>.modal-actions .btn.primary,#ap-objectives-page>.modal-actions .btn.primary{grid-column:1/-1}}
+/* ACTION PLAN · OBIETTIVI (10/12/2026): mentre si aggiunge o modifica un obiettivo,
+   tabelle e grafici dei 2 periodi restano visibili in alto, fissi durante lo scorrimento
+   (sul telefono restano nel flusso della pagina, sopra la scheda obiettivo). */
+#actionPlanForm #ap-objectives-page.ap-guided-editing>.apy-review-charts{display:grid}
+@media (min-width:761px){
+ #actionPlanForm #ap-objectives-page.ap-guided-editing>.apy-review-charts{position:sticky;top:0;z-index:6;max-height:44vh;overflow:auto;background:#f4f5f7;padding:8px;margin:0 0 10px;border:1px solid #e3e6e9;border-radius:12px;box-shadow:0 6px 14px rgba(28,35,40,.08)}
+}

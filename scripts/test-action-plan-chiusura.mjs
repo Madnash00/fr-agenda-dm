@@ -56,7 +56,9 @@ assert.ok(guided.includes("apCheckHtml(c,i,apChecksActivePairs(data.pairs||[],(d
 const nuovo={isNew:true,date:'2026-11-24',rows:[{action:'A',light:'GREEN'}]};
 assert.match(ctx.apCheckValidate({...nuovo},'2026-11-24'),/PROSSIMO ALERT/);
 assert.match(ctx.apCheckValidate({...nuovo,nextAlert:{date:'2026-11-24',next:'x'}},'2026-11-24'),/successivo/);
-assert.match(ctx.apCheckValidate({...nuovo,nextAlert:{date:'2026-12-01',next:''}},'2026-11-24'),/NEXT STEPS/);
+/* 10/12/2026: NEXT STEPS e NOTE del CHECK facoltativi, resta obbligatoria la data del prossimo alert. */
+assert.equal(ctx.apCheckValidate({...nuovo,nextAlert:{date:'2026-12-01',next:''}},'2026-11-24'),'','NEXT STEPS vuoti: il CHECK si salva');
+assert.equal(ctx.apCheckValidate({...nuovo,note:'',nextAlert:{date:'2026-12-01',next:''}},'2026-11-24'),'','NOTE vuote: il CHECK si salva');
 assert.equal(ctx.apCheckValidate({...nuovo,nextAlert:{date:'2026-12-01',next:'Verificare'}},'2026-11-24'),'');
 assert.equal(ctx.apCheckValidate({date:'2026-11-24',rows:[{action:'A',light:'GREEN'}],snapshot:{date:'2026-11-24'}},'2026-11-24'),'','modificare un CHECK salvato non chiede un nuovo alert');
 assert.ok(guided.includes("data.alerts.push({date:a.date,set_at:new Date().toISOString(),next_steps:a.next,by:apUserLabel()})"),'salvando il CHECK il nuovo alert entra tra gli alert');

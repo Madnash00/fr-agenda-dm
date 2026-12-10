@@ -467,8 +467,8 @@ function apCheckHtml(c,i,coppie){
  return '<div class="ap-check ap-check-open" data-ap-check="'+i+'">'
   +'<div class="ap-check-head"><label>DATA CHECK<input type="date" data-ap-check-date min="'+esc(apCheckMinDate(c))+'" value="'+esc(c.date||'')+'"></label></div>'
   +'<div class="ap-check-actions">'+(righe||'<p class="ap-checks-empty">Nessuna azione selezionata al passo 2.</p>')+'</div>'
-  +'<label class="ap-check-note">NOTE<textarea rows="2" data-ap-check-note placeholder="Cosa è emerso da questo check">'+esc(c.note||'')+'</textarea></label>'
-  +(c.isNew?'<div class="ap-check-next-alert"><strong>PROSSIMO ALERT · obbligatorio</strong><p>Dopo ogni CHECK si fissa il successivo: data e cosa verificare.</p><div class="ap-check-next-grid"><label>DATA<input type="date" data-ap-check-alert-date min="'+esc(apToday())+'" value="'+esc(c.nextAlert?.date||'')+'"></label><label>NEXT STEPS<textarea rows="2" maxlength="500" data-ap-check-alert-next placeholder="Cosa verificare al prossimo check">'+esc(c.nextAlert?.next||'')+'</textarea></label></div></div>':'')
+  +'<label class="ap-check-note">NOTE <small>(facoltative)</small><textarea rows="2" data-ap-check-note placeholder="Cosa è emerso da questo check">'+esc(c.note||'')+'</textarea></label>'
+  +(c.isNew?'<div class="ap-check-next-alert"><strong>PROSSIMO ALERT · data obbligatoria</strong><p>Dopo ogni CHECK si fissa la data del successivo; i NEXT STEPS sono facoltativi.</p><div class="ap-check-next-grid"><label>DATA<input type="date" data-ap-check-alert-date min="'+esc(apToday())+'" value="'+esc(c.nextAlert?.date||'')+'"></label><label>NEXT STEPS <small>(facoltativi)</small><textarea rows="2" maxlength="500" data-ap-check-alert-next placeholder="Cosa verificare al prossimo check">'+esc(c.nextAlert?.next||'')+'</textarea></label></div></div>':'')
   +(storico.length?'<div class="ap-check-history"><strong>MODIFICHE DOPO IL PRIMO SALVATAGGIO</strong><ul>'+storico.map(h=>'<li><b>'+esc(apCheckStamp(h.at))+'</b> · '+(h.changes||[]).map(esc).join(' · ')+'</li>').join('')+'</ul></div>':'')
   +'<div class="ap-check-foot"><button type="button" class="btn small" data-ap-check-cancel="'+i+'">ANNULLA</button><button type="button" class="btn primary small" data-ap-check-save="'+i+'">SALVA CHECK</button></div>'
   +'</div>';
@@ -573,8 +573,8 @@ function apCheckValidate(c,today=apToday()){
  if(c.rows.some(r=>r.light==='RED'&&!r.newTool))return 'Con il semaforo rosso indica anche lo STRUMENTO della nuova azione.';
  if(c.isNew){const a=c.nextAlert||{};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date||''))return 'Imposta la data del PROSSIMO ALERT.';
-  if(a.date<=c.date)return 'Il PROSSIMO ALERT deve essere successivo alla data del CHECK.';
-  if(!a.next)return 'Scrivi i NEXT STEPS del prossimo alert.';}
+  if(a.date<=c.date)return 'Il PROSSIMO ALERT deve essere successivo alla data del CHECK.';}
+ /* NOTE e NEXT STEPS del CHECK sono facoltativi (richiesta 10/12/2026). */
  return '';
 }
 
