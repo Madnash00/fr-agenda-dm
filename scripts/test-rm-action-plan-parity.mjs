@@ -15,9 +15,11 @@ const ctx={Number,String,Math,Array,JSON,Object,Date,console,app:{stores:[]},ato
 vm.createContext(ctx);
 /* La tabella esclude dai conteggi gli obiettivi disattivati (modulo guidato). */
 {const g=readFileSync('assets/js/action-plan-guided.js','utf8');for(const n of ['function apGuidedMeta(','function apObjDisabled(','function apObjActive('])vm.runInContext(g.slice(g.indexOf(n),g.indexOf('\n',g.indexOf(n))),ctx);}
+/* Lista recap a schede (10/12/2026): servono anche i suoi aiutanti. */
+const RECAP=['function actionPlanStatusClass(','function apRecapToday(','function apRecapDays(','function apRecapAmount(','function apPlanInsight(','const AP_RECAP_STATE=','function apRecapTimeLabel(','function apRecapObjHtml('];
 for(const n of ['function esc(','function actionPlanStore(','function actionPlanStoreLabel(','function actionPlanPeriodLabel(',
  'function apYtdPremise(','function actionPlanStatusKey(','function actionPlanStatusLabel(','function actionPlanPct(',
- 'function actionPlanPctFmt(','function fmtDmy(','function actionPlanTableMarkup(','function rmActionCombine(']) vm.runInContext(estrai(n),ctx);
+ 'function actionPlanPctFmt(','function fmtDmy(',...RECAP,'function actionPlanTableMarkup(','function rmActionCombine(']) vm.runInContext(estrai(n),ctx);
 
 const piano={plan_id:'P1',store_id:'S1',plan_date:'2026-09-01',period_year:2026,period_fraction:'H2',premise:'Premessa',
  objectives:[{objective_text:'CR sopra il 18%',status:'IN_PROGRESS'},{objective_text:'UPT 2,1',status:'ACHIEVED'}],objective_count:2,achieved_count:1};
@@ -28,13 +30,15 @@ const rm=ctx.actionPlanTableMarkup([piano],{storeColumn:true,canOpen:false,store
 assert.ok(dm.includes('data-action-plan-open="P1"'),'Il profilo DM deve avere il tasto Apri');
 assert.ok(!rm.includes('data-action-plan-open'),'Il profilo RM non deve avere il tasto Apri');
 assert.ok(rm.includes('data-action-plan-pdf="P1"'),'Il profilo RM deve avere il tasto CREA PDF');
-assert.equal(rm,dm.replace('<button class="btn small" data-action-plan-open="P1">Apri</button>',''),
- 'Tolto il tasto Apri, le due righe devono coincidere carattere per carattere');
-const intestazioni=t=>[...t.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m=>m[1]);
-assert.deepEqual(intestazioni(rm),intestazioni(dm),'Le colonne devono essere le stesse nei due profili');
-assert.deepEqual(intestazioni(rm),['Negozio','Data','Periodo','Premessa','OBJ scelti','N. OBJ','Raggiunti','Avanzamento',''],
- 'Le colonne sono quelle della tabella del profilo DM');
-assert.ok(ctx.actionPlanTableMarkup([piano],{premiseHead:'Analisi'}).includes('<th>Analisi</th>'),
+assert.equal(rm,dm.replace('<button class="btn small" data-action-plan-open="P1">APRI</button>',''),
+ 'Tolto il tasto APRI, le due schede devono coincidere carattere per carattere');
+/* 10/12/2026: la lista e' a schede (richiesta di una LISTA RECAP piu' ricca): stesse sezioni per DM e RM. */
+const sezioni=t=>[...t.matchAll(/class="(ap-recap-[a-z-]+)/g)].map(m=>m[1]);
+assert.deepEqual(sezioni(rm),sezioni(dm),'Le sezioni della scheda devono essere le stesse nei due profili');
+for(const k of ['ap-recap-card','ap-recap-period','ap-recap-state','ap-recap-time','ap-recap-premise','ap-recap-objs','ap-recap-ring','ap-recap-facts','ap-recap-actions'])
+ assert.ok(dm.includes(k),'Scheda recap: manca '+k);
+assert.ok(dm.includes('339 · PISTOIA')&&dm.includes('CR sopra il 18%')&&dm.includes('UPT 2,1')&&dm.includes('50.0%'),'Negozio, obiettivi e avanzamento nella scheda');
+assert.ok(ctx.actionPlanTableMarkup([piano],{premiseHead:'Analisi'}).includes('<b>Analisi</b>'),
  'Il profilo NEGOZIO vede Analisi al posto di Premessa');
 
 /* Non basta che il costruttore sappia togliere il tasto: va provato che la pagina
@@ -47,9 +51,9 @@ const rmCtx={...ctx,rmPct:v=>`${(Number(v)||0).toFixed(1)}%`,
 vm.createContext(rmCtx);
 for(const n of ['function esc(','function actionPlanStore(','function actionPlanStoreLabel(','function actionPlanPeriodLabel(',
  'function apYtdPremise(','function actionPlanStatusKey(','function actionPlanStatusLabel(','function actionPlanPct(',
- 'function actionPlanPctFmt(','function fmtDmy(','function actionPlanTableMarkup(','function renderRMActionPlans(']) vm.runInContext(estrai(n),rmCtx);
+ 'function actionPlanPctFmt(','function fmtDmy(',...RECAP,'function actionPlanTableMarkup(','function renderRMActionPlans(']) vm.runInContext(estrai(n),rmCtx);
 rmCtx.renderRMActionPlans();
-assert.ok(host.innerHTML.includes('action-plan-table'),'La pagina RM deve usare la tabella del profilo DM, non le schede');
+assert.ok(host.innerHTML.includes('ap-recap-list'),'La pagina RM deve usare la lista recap del profilo DM');
 assert.ok(!host.innerHTML.includes('data-action-plan-open'),'La pagina RM non deve produrre il tasto Apri');
 assert.ok(!host.innerHTML.includes('rm-plan-card'),'Le vecchie schede non devono piu comparire');
 assert.equal((host.innerHTML.match(/data-action-plan-pdf/g)||[]).length,1,'Ogni piano deve avere il suo CREA PDF');

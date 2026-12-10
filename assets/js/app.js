@@ -2363,15 +2363,96 @@ async function loadActionPlans(force=false){const seq=++actionPlanLoadSequence;t
 /* Tabella Action Plan: una sola implementazione per i profili DM, NEGOZIO e RM.
    Il profilo RM e' in sola consultazione, quindi non ha il tasto Apri: tutto il
    resto, colonne e righe, deve restare identico a quello che vede il DM. */
-function actionPlanTableMarkup(rows,opts){ opts=opts||{}; const storeColumn=!!opts.storeColumn,storeLabel=opts.storeLabel||actionPlanStoreLabel,premiseHead=opts.premiseHead||'Premessa',draft=!!opts.draftBadge,canOpen=opts.canOpen!==false; rows=(rows||[]).slice().sort((a,b)=>String(b.plan_date||'').localeCompare(String(a.plan_date||''))||(storeColumn?String(storeLabel(a.store_id,a)).localeCompare(String(storeLabel(b.store_id,b)),'it',{numeric:true}):0)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')));return `<table class="data-table action-plan-table mobile-cards"><thead><tr>${storeColumn?'<th>Negozio</th>':''}<th>Data</th><th>Periodo</th><th>${esc(premiseHead)}</th><th>OBJ scelti</th><th>N. OBJ</th><th>Raggiunti</th><th>Avanzamento</th><th></th></tr></thead><tbody>${rows.map(p=>{ const objs=Array.isArray(p.objectives)?p.objectives:[],activeObjs=objs.filter(apObjActive),tot=objs.length?activeObjs.length:Number(p.objective_count)||0,ach=objs.length?activeObjs.filter(o=>actionPlanStatusKey(o.status)==='ACHIEVED').length:Number(p.achieved_count)||0,pct=actionPlanPct(ach,tot); const objHtml=objs.length?`<div class="action-plan-objectives-summary">${objs.map((o,i)=>`<div class="action-plan-objective-summary${apObjDisabled(o)?' is-disabled':''}"><span class="obj-index">${i+1}</span><span class="obj-text">${esc(o.objective_text||'—')}<span class="obj-state">· ${apObjDisabled(o)?'Disattivato':esc(actionPlanStatusLabel(o.status))}</span></span></div>`).join('')}</div>`:'<span class="muted">—</span>'; return `<tr>${storeColumn?`<td class="mobile-title" data-label="Negozio">${esc(storeLabel(p.store_id,p))}</td>`:''}<td data-label="Data">${esc(p.plan_date?fmtDmy(p.plan_date):'—')}</td><td data-label="Periodo">${esc(actionPlanPeriodLabel(p))}${p.end_date?`<small class="ap-row-end">fine ${esc(fmtDmy(p.end_date))}</small>`:''}${p.closed?`<span class="ap-closed-badge">CHIUSO ${esc(fmtDmy(p.close_date||''))}</span>`:opts.canClose&&!p.is_draft&&p.end_date&&p.end_date<=apToday()&&(!p.admin_id||String(p.admin_id)===String(currentUser?.admin_id||''))?'<span class="ap-due-badge">DA CHIUDERE</span>':''}</td><td class="premise-cell" data-label="${esc(premiseHead)}" title="${esc(apYtdPremise(p.premise))}">${draft&&p.is_draft?'<span class="ap-draft-badge">BOZZA</span> ':''}${esc(apYtdPremise(p.premise)||'—')}</td><td class="objectives-cell" data-label="OBJ scelti">${objHtml}</td><td data-label="N. OBJ">${tot}</td><td data-label="Raggiunti">${ach}</td><td data-label="Avanzamento"><span class="action-plan-progress"><span class="action-plan-progress-track"><span class="action-plan-progress-fill" style="width:${Math.min(100,Math.max(0,pct))}%"></span></span><strong>${actionPlanPctFmt(pct)}</strong></span></td><td class="actions-cell"><div class="action-plan-row-actions">${canOpen?`<button class="btn small" data-action-plan-open="${p.plan_id}">Apri</button>`:''}${p.closed?`<button type="button" class="btn small" data-action-plan-esito="${p.plan_id}">ESITO</button>`:opts.canClose&&!p.is_draft&&(!p.admin_id||String(p.admin_id)===String(currentUser?.admin_id||''))?`<button type="button" class="btn small primary" data-action-plan-close="${p.plan_id}">CHIUDI ACTION PLAN</button>`:opts.canStoreEsito&&!p.is_draft?`<button type="button" class="btn small primary" data-action-plan-store-esito="${p.plan_id}" title="${p.store_esito_at?'Esito già inserito: puoi aggiornarlo finché il DM non chiude':'Inserisci consolidati e note del negozio'}">COMPILA ESITO</button>`:''}<button type="button" class="btn small action-plan-pdf-btn" data-action-plan-pdf="${p.plan_id}">CREA PDF</button></div></td></tr>` }).join('')}</tbody></table>`; }
+/* ACTION PLAN · LISTA RECAP (richiesta 10/12/2026). Ogni piano e' una scheda:
+   stato (IN CORSO / DA CHIUDERE / CHIUSO / BOZZA), tempo trascorso fra inserimento
+   e fine, obiettivi con KPI di partenza, target ed esito, luci dell'ultimo CHECK,
+   alert in arrivo o scaduti, avanzamento sugli OBJ attivi e tasti in fondo.
+   Stessa scheda per DM, NEGOZIO e RM (per l'RM senza il tasto APRI). */
+function apRecapToday(){return typeof apToday==='function'?apToday():new Date().toISOString().slice(0,10)}
+function apRecapDays(a,b){const x=Date.parse(String(a||'')+'T12:00:00Z'),y=Date.parse(String(b||'')+'T12:00:00Z');return Number.isFinite(x)&&Number.isFinite(y)?Math.round((x-y)/86400000):null}
+function apRecapAmount(n,u){if(n===null||n===undefined||n===''||!Number.isFinite(Number(n)))return '—';return Number(n).toLocaleString('it-IT',{maximumFractionDigits:2})+(u==='€'?' €':u==='%'?'%':u==='capi/scontrino'?' pz':u==='ingressi'?'':'')}
+function apPlanInsight(p,today=apRecapToday()){
+ const objs=Array.isArray(p?.objectives)?p.objectives:[],meta=o=>typeof apGuidedMeta==='function'?(apGuidedMeta(o?.notes)||{}):{};
+ const isOff=o=>typeof apObjDisabled==='function'&&!!apObjDisabled(o),active=objs.filter(o=>!isOff(o));
+ const tot=objs.length?active.length:Number(p?.objective_count)||0,ach=objs.length?active.filter(o=>actionPlanStatusKey(o.status)==='ACHIEVED').length:Number(p?.achieved_count)||0;
+ const closed=new Map((Array.isArray(p?.close_results)?p.close_results:[]).map(r=>[String(r.objective_id),r])),byStore=new Map((Array.isArray(p?.store_results)?p.store_results:[]).map(r=>[String(r.objective_id),r]));
+ let alertsDue=0,nextAlert='',lastCheck='',checks=0;
+ const rows=objs.map((o,i)=>{
+  const m=meta(o),def=typeof AP_GUIDED_KPIS!=='undefined'?AP_GUIDED_KPIS.find(k=>k.id===m.kpi):null,off=isOff(o);
+  const alerts=(typeof apAlertsActive==='function'?apAlertsActive(m.alerts):(Array.isArray(m.alerts)?m.alerts:[])).filter(a=>a&&a.date).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const next=alerts.find(a=>a.date>=today),lastDue=alerts.filter(a=>a.date<today).pop(),due=!off&&!p?.closed&&!next&&!!lastDue;
+  const cks=(Array.isArray(m.checks)?m.checks:[]).filter(c=>c&&c.date&&c.saved!==false).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))),last=cks[0]||null;
+  if(!off){checks+=cks.length;if(due)alertsDue++;if(next&&!p?.closed&&(!nextAlert||next.date<nextAlert))nextAlert=next.date;if(last&&last.date>lastCheck)lastCheck=last.date}
+  const r=closed.get(String(o.objective_id))||(!p?.closed?byStore.get(String(o.objective_id)):null),final=r&&r.final_value!==''&&r.final_value!==null&&r.final_value!==undefined&&Number.isFinite(Number(r.final_value))?Number(r.final_value):null;
+  const target=m.target===''||m.target===null||m.target===undefined?null:Number(m.target),ac=Number.isFinite(Number(m.ac))&&m.ac!==''&&m.ac!==null?Number(m.ac):null;
+  const dl=final!==null&&typeof apCloseDelta==='function'?apCloseDelta(final,target):{delta:null,pct:null},esito=final!==null&&typeof apCloseEsito==='function'?apCloseEsito(dl.pct):null;
+  const lights={GREEN:0,YELLOW:0,RED:0};(last?.rows||[]).forEach(x=>{if(lights[x.light]!==undefined)lights[x.light]++});
+  return {o,i,off,def,ac,target,final,delta:dl.delta,esito,status:off?'disabled':actionPlanStatusClass(o.status),label:off?'Disattivato':actionPlanStatusLabel(o.status),next,lastDue,due,last,lights,checks:cks.length,storeFinal:!p?.closed&&!!byStore.get(String(o.objective_id))};
+ });
+ const start=String(p?.plan_date||''),end=String(p?.end_date||''),span=start&&end?apRecapDays(end,start):null,elapsed=start?apRecapDays(today,start):null,left=end?apRecapDays(end,today):null;
+ const state=p?.is_draft?'draft':p?.closed?'closed':end&&end<=today?'due':'open';
+ const timePct=p?.closed?100:span&&span>0&&elapsed!==null?Math.max(0,Math.min(100,elapsed/span*100)):null;
+ return {tot,ach,pct:actionPlanPct(ach,tot),rows,state,alertsDue,nextAlert,lastCheck,checks,span,elapsed,left,timePct,storeEsito:!!p?.store_esito_at};
+}
+const AP_RECAP_STATE={open:'IN CORSO',due:'DA CHIUDERE',closed:'CHIUSO',draft:'BOZZA'};
+function apRecapTimeLabel(p,x){
+ if(p.closed)return 'Chiuso il '+fmtDmy(p.close_date||'')+(p.closed_by?' da '+p.closed_by:'');
+ if(p.is_draft)return 'Bozza in compilazione';
+ if(x.left===null)return 'Data di fine non indicata';
+ if(x.left<0)return 'Scaduto da '+Math.abs(x.left)+(Math.abs(x.left)===1?' giorno':' giorni')+': da chiudere';
+ if(x.left===0)return 'Termina oggi';
+ return (x.elapsed!==null&&x.span?'Giorno '+Math.max(0,Math.min(x.span,x.elapsed))+' di '+x.span+' · ':'')+x.left+(x.left===1?' giorno':' giorni')+' alla fine';
+}
+function apRecapObjHtml(r){
+ const d=r.def,kpi=d?'<span class="ap-recap-kpi"><b>'+esc(d.label)+'</b> '+esc(apRecapAmount(r.ac,d.unit))+' <i aria-hidden="true">→</i> <b>'+esc(apRecapAmount(r.target,d.unit))+'</b>'+(r.final!==null?' <span class="ap-recap-final ap-recap-esito-'+esc(r.esito?.cls||'na')+'" title="'+esc((r.storeFinal?'Consolidato del negozio · ':'Consolidato · ')+(r.esito?.label||''))+'">'+esc(r.esito?.emoji||'')+' '+esc(apRecapAmount(r.final,d.unit))+'</span>':'')+'</span>':'';
+ const lights=r.last?'<span class="ap-recap-lights" title="Ultimo CHECK '+esc(fmtDmy(r.last.date))+'">'+['GREEN','YELLOW','RED'].map(k=>'<i class="l-'+k.toLowerCase()+(r.lights[k]?'':' is-zero')+'">'+r.lights[k]+'</i>').join('')+'</span>':'';
+ const alert=r.off?'':r.due?'<span class="ap-recap-tag is-alert" title="'+esc(r.lastDue?.next_steps||'')+'">⏰ alert scaduto '+esc(fmtDmy(r.lastDue.date))+'</span>':r.next?'<span class="ap-recap-tag" title="'+esc(r.next?.next_steps||'')+'">⏰ '+esc(fmtDmy(r.next.date))+'</span>':'';
+ return '<li class="ap-recap-obj is-'+esc(r.status)+'"><span class="obj-index">'+(r.i+1)+'</span><div class="ap-recap-obj-body"><span class="ap-recap-obj-text">'+esc(r.o.objective_text||'—')+'</span><span class="ap-recap-obj-meta">'+kpi+lights+alert+'</span></div><span class="ap-recap-obj-state">'+esc(r.label)+'</span></li>';
+}
+function actionPlanTableMarkup(rows,opts){
+ opts=opts||{};const storeColumn=!!opts.storeColumn,storeLabel=opts.storeLabel||actionPlanStoreLabel,premiseHead=opts.premiseHead||'Premessa',draft=!!opts.draftBadge,canOpen=opts.canOpen!==false,today=apRecapToday();
+ rows=(rows||[]).slice().sort((a,b)=>String(b.plan_date||'').localeCompare(String(a.plan_date||''))||(storeColumn?String(storeLabel(a.store_id,a)).localeCompare(String(storeLabel(b.store_id,b)),'it',{numeric:true}):0)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
+ return '<div class="ap-recap-list">'+rows.map(p=>{
+  const x=apPlanInsight(p,today),mine=()=>!p.admin_id||String(p.admin_id)===String(currentUser?.admin_id||''),premise=apYtdPremise(p.premise);
+  const state=draft&&p.is_draft?'draft':x.state==='draft'?'open':x.state;
+  const badges='<span class="ap-recap-state is-'+state+'">'+esc(AP_RECAP_STATE[state])+(state==='closed'&&p.close_date?' '+esc(fmtDmy(p.close_date)):'')+'</span>'
+   +(x.alertsDue?'<span class="ap-recap-badge is-alert">'+x.alertsDue+(x.alertsDue===1?' alert scaduto':' alert scaduti')+'</span>':'')
+   +(x.storeEsito&&!p.closed?'<span class="ap-recap-badge is-info">esito negozio inserito</span>':'');
+  const pct=Math.min(100,Math.max(0,x.pct));
+  const actions=(canOpen?'<button class="btn small" data-action-plan-open="'+p.plan_id+'">APRI</button>':'')
+   +(p.closed?'<button type="button" class="btn small" data-action-plan-esito="'+p.plan_id+'">ESITO</button>':opts.canClose&&!p.is_draft&&mine()?'<button type="button" class="btn small primary" data-action-plan-close="'+p.plan_id+'">CHIUDI ACTION PLAN</button>':opts.canStoreEsito&&!p.is_draft?'<button type="button" class="btn small primary" data-action-plan-store-esito="'+p.plan_id+'" title="'+(p.store_esito_at?'Esito già inserito: puoi aggiornarlo finché il DM non chiude':'Inserisci consolidati e note del negozio')+'">COMPILA ESITO</button>':'')
+   +'<button type="button" class="btn small action-plan-pdf-btn" data-action-plan-pdf="'+p.plan_id+'">CREA PDF</button>';
+  return '<article class="ap-recap-card is-'+state+'" data-ap-recap="'+esc(p.plan_id)+'" data-ap-recap-state="'+state+'"'+(x.alertsDue?' data-ap-recap-alert="1"':'')+'>'
+   +'<div class="ap-recap-main"><header class="ap-recap-head"><div class="ap-recap-title">'+(storeColumn?'<h4>'+esc(storeLabel(p.store_id,p))+'</h4>':'')+'<span class="ap-recap-period">'+esc(actionPlanPeriodLabel(p))+'</span></div><div class="ap-recap-badges">'+badges+'</div></header>'
+   +'<div class="ap-recap-dates"><span>Inserito <b>'+esc(p.plan_date?fmtDmy(p.plan_date):'—')+'</b></span><span>Fine <b>'+esc(p.end_date?fmtDmy(p.end_date):'—')+'</b></span>'+(p.owner?'<span>Owner <b>'+esc(p.owner)+'</b></span>':'')+'</div>'
+   +'<div class="ap-recap-time is-'+state+'"><span class="ap-recap-time-track"><span style="width:'+(x.timePct===null?0:x.timePct.toFixed(1))+'%"></span></span><small>'+esc(apRecapTimeLabel(p,x))+'</small></div>'
+   +(premise?'<p class="ap-recap-premise" title="'+esc(premise)+'"><b>'+esc(premiseHead)+'</b> '+esc(premise)+'</p>':'')
+   +(x.rows.length?'<ul class="ap-recap-objs">'+x.rows.map(apRecapObjHtml).join('')+'</ul>':'<p class="ap-recap-empty">Nessun obiettivo inserito.</p>')
+   +'</div><aside class="ap-recap-side"><div class="ap-recap-ring" style="--p:'+pct.toFixed(1)+'"><strong>'+esc(actionPlanPctFmt(pct))+'</strong><small>'+x.ach+' / '+x.tot+' OBJ</small></div>'
+   +'<ul class="ap-recap-facts"><li><span>Prossimo alert</span><b>'+esc(x.nextAlert?fmtDmy(x.nextAlert):'—')+'</b></li><li><span>Ultimo CHECK</span><b>'+esc(x.lastCheck?fmtDmy(x.lastCheck):'—')+'</b></li><li><span>CHECK fatti</span><b>'+x.checks+'</b></li></ul>'
+   +'<div class="action-plan-row-actions ap-recap-actions">'+actions+'</div></aside></article>';
+ }).join('')+'</div>';
+}
+/* Riepilogo sopra la lista e filtro per stato. */
+let actionPlanRecapFilter='all';
+function actionPlanRecapSummary(rows){
+ const today=apRecapToday(),xs=(rows||[]).map(p=>({p,x:apPlanInsight(p,today)})),c=k=>xs.filter(r=>r.x.state===k).length;
+ const tot=xs.reduce((n,r)=>n+(r.p.closed?r.x.tot:0),0),ach=xs.reduce((n,r)=>n+(r.p.closed?r.x.ach:0),0),alerts=xs.reduce((n,r)=>n+r.x.alertsDue,0);
+ const chips=[['all','Tutti',xs.length],['open','In corso',c('open')+c('draft')],['due','Da chiudere',c('due')],['alert','Con alert scaduti',xs.filter(r=>r.x.alertsDue).length],['closed','Chiusi',c('closed')]];
+ return '<div class="ap-recap-summary"><div class="ap-recap-kpis">'
+  +[['In corso',c('open')+c('draft'),'open'],['Da chiudere',c('due'),'due'],['Alert scaduti',alerts,'alert'],['Chiusi',c('closed'),'closed'],['OBJ raggiunti nei chiusi',tot?actionPlanPctFmt(actionPlanPct(ach,tot)):'—','rate']].map(([l,v,k])=>'<div class="ap-recap-kpi-tile is-'+k+'"><span>'+esc(l)+'</span><strong>'+esc(v)+'</strong></div>').join('')
+  +'</div><div class="ap-recap-filters" role="group" aria-label="Filtra gli Action Plan">'+chips.map(([k,l,n])=>'<button type="button" class="ap-recap-chip'+(actionPlanRecapFilter===k?' is-active':'')+'" data-ap-recap-filter="'+k+'" aria-pressed="'+(actionPlanRecapFilter===k)+'">'+esc(l)+' <b>'+n+'</b></button>').join('')+'</div></div>';
+}
+function actionPlanRecapFilterRows(rows){const today=apRecapToday(),f=actionPlanRecapFilter;if(f==='all')return rows;return rows.filter(p=>{const x=apPlanInsight(p,today);return f==='alert'?x.alertsDue>0:f==='open'?(x.state==='open'||x.state==='draft'):x.state===f})}
 function renderActionPlans(){
  const root=$('#actionPlanList');if(!root)return;
  let rows=(actionPlanCache?.plans||[]).slice();
  if(currentUser?.role==='ADMIN'){const sid=$('#actionPlanStoreFilter')?.value||'';if(sid)rows=rows.filter(p=>String(p.store_id)===sid)}
  rows.sort((a,b)=>String(b.plan_date||'').localeCompare(String(a.plan_date||''))||String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
  if(!rows.length){root.innerHTML='<div class="empty">Nessun Action Plan presente.</div>';return}
- const admin=currentUser?.role==='ADMIN';
- root.innerHTML=actionPlanTableMarkup(rows,{storeColumn:admin,premiseHead:currentUser?.role==='STORE'?'Analisi':'Premessa',draftBadge:currentUser?.role==='STORE',canClose:currentUser?.role==='ADMIN'&&currentUser?.profile_role==='DM',canStoreEsito:currentUser?.role==='STORE'});
+ const admin=currentUser?.role==='ADMIN',shown=actionPlanRecapFilterRows(rows);
+ root.innerHTML=actionPlanRecapSummary(rows)+(shown.length?'':'<div class="empty">Nessun Action Plan per questo filtro.</div>')+actionPlanTableMarkup(shown,{storeColumn:admin,premiseHead:currentUser?.role==='STORE'?'Analisi':'Premessa',draftBadge:currentUser?.role==='STORE',canClose:currentUser?.role==='ADMIN'&&currentUser?.profile_role==='DM',canStoreEsito:currentUser?.role==='STORE'});
+ root.querySelectorAll('[data-ap-recap-filter]').forEach(b=>b.onclick=()=>{actionPlanRecapFilter=b.dataset.apRecapFilter;renderActionPlans()});
  root.querySelectorAll('[data-action-plan-open]').forEach(b=>b.onclick=()=>openActionPlanEditor(b.dataset.actionPlanOpen));
  const planOf=id=>(actionPlanCache?.plans||[]).find(x=>String(x.plan_id)===String(id));
  root.querySelectorAll('[data-action-plan-close]').forEach(b=>b.onclick=()=>apOpenClosePage(planOf(b.dataset.actionPlanClose)));
@@ -2525,136 +2606,150 @@ function actionPlanPdfWrap(text,maxWidth,fontSize){const raw=String(text??'').tr
 function actionPlanPdfBuildObject(n,body){return actionPlanPdfConcat([actionPlanPdfBytesFromText(`${n} 0 obj\n`),body,actionPlanPdfBytesFromText('\nendobj\n')])}
 function actionPlanPdfBuildStreamObject(n,dict,data){return actionPlanPdfConcat([actionPlanPdfBytesFromText(`${n} 0 obj\n<< ${dict} /Length ${data.length} >>\nstream\n`),data,actionPlanPdfBytesFromText('\nendstream\nendobj\n')])}
 function actionPlanPdfTasksText(o){const tasks=Array.isArray(o.tasks)?o.tasks:[];const rows=tasks.map((t,i)=>{const cps=(t.checkpoints||[]).map((c,j)=>'  CP '+(j+1)+' - '+(c.date||'senza data')+' - '+({RED:'ROSSO / RIAPRI DIAGNOSI',YELLOW:'GIALLO / INTENSIFICA',GREEN:'VERDE / CONSOLIDA'}[c.contingency]||'NON ASSEGNATA')+' - '+(c.note||'nessuna nota')).join('\n');return 'AZIONE '+(i+1)+': '+(t.task||'—')+'\nSTRUMENTI: '+(t.tools||'—')+'\nOWNER: '+(t.owner||'—')+' | TIMING: '+(t.timing_monitoraggio||'—')+(cps?'\nCHECKPOINT:\n'+cps:'')}).join('\n\n');return rows||o.tools||'—'}
+/* PDF ACTION PLAN su una sola pagina A4 (rifatto il 10/12/2026): intestazione con
+   stato del piano, striscia con date, tempi e avanzamento, grafici YTD e PERIODO,
+   ANALISI, una scheda per obiettivo (KPI di partenza, target ed esito, azioni con
+   strumenti, CHECK con le luci, alert) ed ESITO finale. Il corpo si riduce in
+   scala per stare sempre in una pagina: nessun contenuto viene omesso. */
+const AP_PDF_HELV=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+function apPdfClean(s){return String(s??'').replace(/★/g,'*').replace(/[→⟶]/g,'>').replace(/[−‒]/g,'-').replace(/[\u{1F300}-\u{1FAFF}☀-➿️]/gu,'').replace(/[ \t]+/g,' ')}
+function apPdfTextWidth(str,size,bold){let w=0;for(const ch of apPdfClean(str)){const c=ch.charCodeAt(0);let u=c>=32&&c<=126?AP_PDF_HELV[c-32]:/[àáâäèéêëìíîïòóôöùúûü]/i.test(ch)?(ch===ch.toUpperCase()?680:556):c===0x2019||c===0x2018?222:c===0x201C||c===0x201D?333:c===0xB7?278:c===0x2014?1000:c===0x2013?556:c===0x20AC?556:556;w+=u*(bold?1.06:1)}return w*size/1000}
+function apPdfWrap(str,width,size,bold){
+ const raw=apPdfClean(str).trim();if(!raw)return [];
+ const out=[];for(const para of raw.split(/\n+/)){const words=para.trim().split(/\s+/);let line='';for(let w of words){while(apPdfTextWidth(w,size,bold)>width&&w.length>1){let k=w.length;while(k>1&&apPdfTextWidth(w.slice(0,k),size,bold)>width)k--;if(line){out.push(line);line=''}out.push(w.slice(0,k));w=w.slice(k)}const cand=line?line+' '+w:w;if(apPdfTextWidth(cand,size,bold)<=width)line=cand;else{if(line)out.push(line);line=w}}if(line)out.push(line)}
+ return out;
+}
+function apPdfDate(v){const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:'—'}
+function apPdfDays(a,b){const x=Date.parse(String(a||'')+'T12:00:00Z'),y=Date.parse(String(b||'')+'T12:00:00Z');return Number.isFinite(x)&&Number.isFinite(y)?Math.round((x-y)/86400000):null}
+function apPdfAmount(n,u){if(n===null||n===undefined||n===''||!Number.isFinite(Number(n)))return '—';return Number(n).toLocaleString('it-IT',{maximumFractionDigits:2})+(u==='€'?' EUR':u==='%'?'%':u==='capi/scontrino'?' pz':'')}
 function buildActionPlanPdfBytes(plan){
  const W=595.28,H=841.89,M=24,usable=W-2*M,st=actionPlanStore(plan.store_id),objs=Array.isArray(plan.objectives)?plan.objectives:[],content=[];
- const INK=[39,47,56],MUTED=[99,109,120],LINE=[219,225,230],SOFT=[249,250,251],ROSE=[157,62,106],GREEN=[41,132,81],RED=[181,52,58],BLUE=[54,77,93],WHITE=[255,255,255];
+ const INK=[33,41,49],MUTED=[104,113,122],LINE=[222,226,230],SOFT=[248,249,250],ROSE=[152,66,102],ROSE_SOFT=[248,238,243],GREEN=[47,125,79],GREEN_SOFT=[232,244,236],RED=[180,35,24],RED_SOFT=[253,236,236],ORANGE=[194,65,12],ORANGE_SOFT=[255,241,230],AMBER=[212,160,23],GREY=[154,163,171],GREY_SOFT=[238,240,242],WHITE=[255,255,255],BLUE=[54,77,93];
  const rgb=c=>c.map(n=>(n/255).toFixed(3)).join(' ');
- const yPdf=(top,height=0)=>H-top-height;
- function rect(x,top,w,height,fill=null,stroke=null,r=0){
-  if(fill)content.push(rgb(fill)+' rg');if(stroke)content.push(rgb(stroke)+' RG 0.55 w');
-  const y=yPdf(top,height);
-  if(r){const rad=Math.min(r,height/2,w/2),k=.5522848*rad,x1=x+w,y1=y+height;content.push(
-   (x+rad)+' '+y+' m '+(x1-rad)+' '+y+' l '+(x1-rad+k)+' '+y+' '+x1+' '+(y+rad-k)+' '+x1+' '+(y+rad)+' c '+
-   x1+' '+(y1-rad)+' '+(x1-rad+k)+' '+y1+' '+(x1-rad)+' '+y1+' c '+(x+rad)+' '+y1+' '+(x+rad-k)+' '+y1+' '+x+' '+(y1-rad)+' c '+x+' '+(y+rad)+' '+(x+rad-k)+' '+y+' '+(x+rad)+' '+y+' c '+(fill&&stroke?'B':fill?'f':'S'));
-  }else content.push(x+' '+y+' '+w+' '+height+' re '+(fill&&stroke?'B':fill?'f':'S'));
+ const today=typeof apToday==='function'?apToday():new Date().toISOString().slice(0,10);
+ function rect(x,top,w,h,fill=null,stroke=null,r=0){
+  if(w<=0||h<=0)return;if(fill)content.push(rgb(fill)+' rg');if(stroke)content.push(rgb(stroke)+' RG 0.6 w');
+  const y=H-top-h,op=fill&&stroke?'B':fill?'f':'S';
+  if(r){const rad=Math.min(r,h/2,w/2),k=.5522848*rad,x1=x+w,y1=y+h;content.push([(x+rad),y,'m',(x1-rad),y,'l',(x1-rad+k),y,x1,(y+rad-k),x1,(y+rad),'c',x1,(y1-rad),'l',x1,(y1-rad+k),(x1-rad+k),y1,(x1-rad),y1,'c',(x+rad),y1,'l',(x+rad-k),y1,x,(y1-rad+k),x,(y1-rad),'c',x,(y+rad),'l',x,(y+rad-k),(x+rad-k),y,(x+rad),y,'c',op].map(v=>typeof v==='number'?v.toFixed(2):v).join(' '))}
+  else content.push(x.toFixed(2)+' '+y.toFixed(2)+' '+w.toFixed(2)+' '+h.toFixed(2)+' re '+op);
  }
- function line(x1,t1,x2,t2,color=LINE,width=.6){content.push(rgb(color)+' RG '+width+' w '+x1+' '+(H-t1)+' m '+x2+' '+(H-t2)+' l S')}
- function text(x,top,size,str,font='F1',color=INK){content.push('BT /'+font+' '+size.toFixed(2)+' Tf '+rgb(color)+' rg '+x.toFixed(2)+' '+(H-top-size).toFixed(2)+' Td ('+actionPlanPdfEscape(str)+') Tj ET')}
- function wrap(str,width,sz){return actionPlanPdfWrap(str,width,sz)}
- function multiline(x,top,size,lines,font='F1',color=INK){const lh=size*1.23;lines.forEach((v,i)=>text(x,top+lh*i,size,v,font,color));return lines.length*lh}
- function image(name,x,top,w,h){content.push('q '+w+' 0 0 '+h+' '+x+' '+yPdf(top,h)+' cm /'+name+' Do Q')}
- function heading(top,label){text(M,top,9,label,'F2',BLUE);line(M,top+15,W-M,top+15,LINE,.6)}
+ function line(x1,t1,x2,t2,color=LINE,width=.6){content.push(rgb(color)+' RG '+width+' w '+x1.toFixed(2)+' '+(H-t1).toFixed(2)+' m '+x2.toFixed(2)+' '+(H-t2).toFixed(2)+' l S')}
+ function text(x,top,size,str,font='F1',color=INK){content.push('BT /'+font+' '+size.toFixed(2)+' Tf '+rgb(color)+' rg '+x.toFixed(2)+' '+(H-top-size*.86).toFixed(2)+' Td ('+actionPlanPdfEscape(apPdfClean(str))+') Tj ET')}
+ function textR(xr,top,size,str,font='F1',color=INK){text(xr-apPdfTextWidth(str,size,font==='F2'),top,size,str,font,color)}
+ function textC(xc,top,size,str,font='F1',color=INK){text(xc-apPdfTextWidth(str,size,font==='F2')/2,top,size,str,font,color)}
+ function fit(str,width,size,bold){str=apPdfClean(str);if(apPdfTextWidth(str,size,bold)<=width)return str;while(str.length>1&&apPdfTextWidth(str+'…',size,bold)>width)str=str.slice(0,-1);return str+'…'}
+ function pill(x,top,label,fg,bg,size=6.6){const w=apPdfTextWidth(label,size,true)+10;rect(x,top,w,size+5.4,bg,null,(size+5.4)/2);text(x+5,top+2.7,size,label,'F2',fg);return w}
+ function pillR(xr,top,label,fg,bg,size=6.6){const w=apPdfTextWidth(label,size,true)+10;pill(xr-w,top,label,fg,bg,size);return w}
+ function dot(x,top,d,color){rect(x,top,d,d,color,null,d/2)}
+ function image(name,x,top,w,h){content.push('q '+w+' 0 0 '+h+' '+x+' '+(H-top-h)+' cm /'+name+' Do Q')}
  function money(n){return Number(n).toLocaleString('it-IT',{maximumFractionDigits:0})+' EUR'}
  function num(n,d=1){return Number(n).toLocaleString('it-IT',{maximumFractionDigits:d})}
- // Header e identificativi: dimensioni reali A4, indipendenti dalla lunghezza delle note.
+ /* --- dati --- */
+ const metaOf=o=>typeof apGuidedMeta==='function'?(apGuidedMeta(o?.notes)||{}):{},isOff=o=>typeof apObjDisabled==='function'&&!!apObjDisabled(o);
+ const active=objs.filter(o=>!isOff(o)),achieved=active.filter(o=>actionPlanStatusKey(o.status)==='ACHIEVED').length,pct=actionPlanPct(achieved,active.length);
+ const state=plan.is_draft?'BOZZA':plan.closed?'CHIUSO':plan.end_date&&plan.end_date<=today?'DA CHIUDERE':'IN CORSO';
+ const stateCol={'BOZZA':[GREY,GREY_SOFT],'CHIUSO':[GREEN,GREEN_SOFT],'DA CHIUDERE':[ORANGE,ORANGE_SOFT],'IN CORSO':[ROSE,ROSE_SOFT]}[state];
+ const closedRes=new Map((Array.isArray(plan.close_results)?plan.close_results:[]).map(r=>[String(r.objective_id),r])),storeRes=new Map((Array.isArray(plan.store_results)?plan.store_results:[]).map(r=>[String(r.objective_id),r]));
+ const kpiDef=id=>typeof AP_GUIDED_KPIS!=='undefined'?AP_GUIDED_KPIS.find(k=>k.id===id):null;
+ /* --- intestazione (fissa) --- */
  image('ImFR',M,16,157,12.1);image('ImMI',W-M-32,10,32,23);
  line(M,40,W-M,40,ROSE,1.2);
- text(M,49,19,'ACTION PLAN','F2',INK);
- text(M,77,10,String(st?.name||'Negozio'),'F2',INK);
- const code=String(st?.code||''),region=String(st?.region||'');
- text(M,93,8.5,[code,region].filter(Boolean).join('  |  '),'F1',MUTED);
- rect(M,110,usable,34,SOFT,LINE,4);
- const activeObjs=objs.filter(apObjActive),achieved=activeObjs.filter(o=>actionPlanStatusKey(o.status)==='ACHIEVED').length;
- const meta=[['DATA',fmtDate(plan.plan_date)],['PERIODO',actionPlanPeriodLabel(plan)],['OBJ',String(activeObjs.length)],['RAGGIUNTI',String(achieved)],['AVANZAMENTO',actionPlanPctFmt(actionPlanPct(achieved,activeObjs.length))]];
- const cell=usable/meta.length;
- meta.forEach(([k,v],i)=>{const x=M+i*cell+7;text(x,115,6.6,k,'F2',MUTED);const short=String(v||'—');const val=short.length>17?short.slice(0,16)+'…':short;text(x,126,8.4,val,'F2',INK);if(i)line(M+i*cell,116,M+i*cell,138,LINE,.6)});
+ text(M,49,18,'ACTION PLAN','F2',INK);
+ pillR(W-M,51,state+(plan.closed&&plan.close_date?' '+apPdfDate(plan.close_date):''),stateCol[0],stateCol[1],8);
+ text(M,73,11,String(st?.name||'Negozio'),'F2',INK);
+ const sub=[st?.code,st?.region,plan.owner?'Owner: '+plan.owner:''].filter(Boolean).join('   |   ');
+ text(M,88,8,sub,'F1',MUTED);
+ /* striscia con date, tempi e avanzamento */
+ const stripTop=103,stripH=44;rect(M,stripTop,usable,stripH,SOFT,LINE,5);
+ const cells=[['INSERIMENTO',apPdfDate(plan.plan_date)],['FINE',plan.end_date?apPdfDate(plan.end_date):'—'],['PERIODO',actionPlanPeriodLabel(plan)],['OBJ ATTIVI',String(active.length)],['RAGGIUNTI',String(achieved)],['AVANZAMENTO',actionPlanPctFmt(pct)]],cw=usable/cells.length;
+ cells.forEach(([k,v],i)=>{const x=M+i*cw+8;text(x,stripTop+7,6.2,k,'F2',MUTED);text(x,stripTop+17,9,fit(v||'—',cw-14,9,true),'F2',i===5?ROSE:INK);if(i)line(M+i*cw,stripTop+7,M+i*cw,stripTop+30,LINE,.6)});
+ const span=plan.plan_date&&plan.end_date?apPdfDays(plan.end_date,plan.plan_date):null,el=plan.plan_date?apPdfDays(today,plan.plan_date):null,left=plan.end_date?apPdfDays(plan.end_date,today):null;
+ const tp=plan.closed?1:span&&span>0&&el!==null?Math.max(0,Math.min(1,el/span)):0;
+ const barX=M+8,barW=usable*.42,barTop=stripTop+34;rect(barX,barTop,barW,4,[230,232,235],null,2);rect(barX,barTop,Math.max(4,barW*tp),4,stateCol[0],null,2);
+ const tl=plan.closed?'Chiuso il '+apPdfDate(plan.close_date)+(plan.closed_by?' da '+plan.closed_by:''):plan.is_draft?'Bozza':left===null?'Data di fine non indicata':left<0?'Scaduto da '+Math.abs(left)+' giorni: da chiudere':left===0?'Termina oggi':(span?'Giorno '+Math.max(0,Math.min(span,el))+' di '+span+'  ·  ':'')+left+' giorni alla fine';
+ const pbW=usable*.2,pbX=M+usable-pbW-8,objLbl=achieved+' / '+active.length+' OBJ raggiunti',objLblW=apPdfTextWidth(objLbl,6.6,true);
+ text(barX+barW+8,barTop-1.6,6.6,fit(tl,pbX-6-objLblW-14-(barX+barW+8),6.6,true),'F2',stateCol[0]);
+ rect(pbX,barTop,pbW,4,[230,232,235],null,2);if(pct>0)rect(pbX,barTop,Math.max(4,pbW*pct/100),4,ROSE,null,2);textR(pbX-6,barTop-1.6,6.6,objLbl,'F2',MUTED);
+ /* --- corpo (scalato per stare nella pagina) --- */
+ const bodyTop=stripTop+stripH+10,footTop=H-26,available=footTop-6-bodyTop;
  const previous=apYtdPrevious(plan.premise)||{},period=previous.period&&typeof previous.period==='object'?previous.period:null;
- // Ogni pannello riporta valori AC e AP e le sette leve KPI con segno, in scala interna indipendente.
- function chartPanel(top,title,values){
-  const d=values?apYtdCalculate(values):null;
-  const x=M,w=(usable-10)/2,h=140;
-  return {d,x,w,h,title};
+ function chart(x,top,w,title,values){
+  const h=122,d=values?apYtdCalculate(values):null;
+  rect(x,top,w,h,WHITE,LINE,5);rect(x,top,w,17,ROSE_SOFT,null,5);rect(x,top+10,w,7,ROSE_SOFT);text(x+8,top+5,7.4,title,'F2',ROSE);
+  if(!d){text(x+8,top+30,7.5,'Dati KPI non disponibili','F1',MUTED);return h}
+  text(x+8,top+23,7,'INCASSATO AC: '+money(values.sales),'F2',INK);textR(x+w-8,top+23,7,'AP: '+money(d.salesAP),'F1',MUTED);
+  text(x+8,top+34,6.5,'CR '+num(values.cr)+'%   UPT '+num(values.upt,2)+'   ASP '+num(values.asp,2)+' EUR   ATV '+num(values.atv,2)+' EUR   MS '+num(values.ms)+'%','F1',MUTED);
+  const vals=d.impacts||[],plotTop=top+44,barH=22,base=plotTop+barH,step=(w-16)/Math.max(1,vals.length),den=Math.max(1,...vals.map(z=>Math.abs(z[1])||0));
+  line(x+8,base,x+w-8,base,[170,176,181],.6);
+  vals.forEach(([label,val],i)=>{const cx=x+8+step*(i+.5),m=Math.min(barH-2,(Math.abs(val)||0)/den*(barH-2));if(val)rect(cx-5,val>0?base-m:base,10,Math.max(.8,m),val>0?GREEN:RED,null,1.2);
+   textC(cx,base+barH+3,5.4,label==='INCASSATO'?'INCASSO':label,'F2',MUTED);textC(cx,base+barH+10.5,5.6,(val>0?'+':'')+num(val/1000,1)+'k',val<0?'F2':'F2',val<0?RED:GREEN)});
+  text(x+8,top+h-10,5.4,'Impatto economico del delta KPI vs AP (k EUR). Scenari indipendenti, non sommabili.','F1',MUTED);
+  return h;
  }
- const panels=[chartPanel(0,'YTD · DA INIZIO ANNO',previous),chartPanel(0,'PERIODO ACTION PLAN',period)];
- const chartH=142,chartGap=8,analysisGap=10,chartTop=154;
- function drawChart(panel,x,top){
-  const w=(usable-9)/2,valid=panel.d,vals=valid?.impacts||[];
-  rect(x,top,w,chartH,WHITE,LINE,4);
-  rect(x,top,w,20,[245,241,245],null,4);text(x+8,top+5,8,panel.title,'F2',ROSE);
-  if(!valid){text(x+9,top+46,8,'Dati KPI non disponibili','F1',MUTED);return}
-  text(x+8,top+25,7.2,'INCASSATO AC: '+money(panel.title.startsWith('YTD')?previous.sales:period.sales),'F2',INK);
-  text(x+8,top+38,7.1,'INCASSATO AP: '+money(valid.salesAP),'F1',MUTED);
-  text(x+8,top+51,6.7,'CR '+num(panel.title.startsWith('YTD')?previous.cr:period.cr)+'%  |  UPT '+num(panel.title.startsWith('YTD')?previous.upt:period.upt,2)+'  |  ATV '+money(panel.title.startsWith('YTD')?previous.atv:period.atv),'F1',MUTED);
-  const plotTop=top+66,barH=29,bas=plotTop+barH,plotW=w-15,step=plotW/7;
-  const denom=Math.max(1,...vals.map(z=>Math.abs(z[1])||0));
-  line(x+8,bas,x+w-7,bas,[158,166,171],.65);
-  vals.forEach(([label,val,unit],i)=>{
-   const cx=x+8+step*(i+.5),m=Math.min(barH-2,(Math.abs(val)||0)/denom*(barH-2));
-   if(val!==0)rect(cx-3,val>0?bas-m:bas,6,Math.max(.7,m),val>0?GREEN:RED);
-   text(cx-step*.43,top+103,5.4,label==='INCASSATO'?'INC':label,'F2',MUTED);
-   const v=num(val/1000,1)+'k';
-   text(cx-step*.43,top+114,5.25,(val>0?'+':'')+v,'F1',val<0?RED:GREEN);
-  });
-  text(x+8,top+130,5.6,'Impatto vs AP (k EUR)','F1',MUTED);
- }
- // Layout elastico in una sola pagina: nessun testo viene eliminato.
- function buildBlocks(font,columns){
-  const width=(usable-(columns-1)*8)/columns,bodyWidth=width-16,lh=font*1.21;
-  const premise=wrap(apYtdPremise(plan.premise),usable-20,font),analysisH=26+premise.length*lh;
-  const cards=objs.map((o,i)=>{
-   const sections=[
-    ['OBIETTIVO',String(o.objective_text||'—')],
-    ['AZIONI',String(o.actions||'—')],
-    ['STRUMENTI',String(o.tools||'—')]
-   ];
-   const tasks=Array.isArray(o.tasks)?o.tasks:[];
-   if(tasks.length)tasks.forEach((t,j)=>{
-    sections.push(['AZIONE '+(j+1),String(t.task||'—')]);
-    sections.push(['OWNER / TIMING',[t.owner||'—',t.timing_monitoraggio||'—'].join(' · ')]);
-    if(t.tools&&t.tools!==o.tools)sections.push(['STRUMENTI AZIONE',String(t.tools)]);
-    if(t.checkpoints?.length)sections.push(['CHECKPOINT',t.checkpoints.map(c=>[c.date||'',c.contingency||'',c.note||''].filter(Boolean).join(' · ')).join('; ')]);
-   });
-   const notes=apGuidedNotes(o.notes);if(notes)sections.push(['NEXT STEPS / NOTE',notes]);
-   const labels=sections.map(([label,value])=>({label,lines:wrap(value,bodyWidth,font)}));
-   const height=24+labels.reduce((sum,x)=>sum+(font+3)+x.lines.length*lh+4,0)+7;
-   return {i,o,labels,height};
-  });
-  const rows=[];for(let i=0;i<cards.length;i+=columns)rows.push(cards.slice(i,i+columns));
-  const objectivesH=cards.length?rows.reduce((sum,row)=>sum+Math.max(...row.map(c=>c.height))+6,0):28;
-  return {font,columns,width,lh,premise,analysisH,cards,rows,bodyH:analysisH+19+objectivesH,objectiveTop:0};
- }
- const startBody=chartTop+chartH+analysisGap;
- const available=H-31-startBody;
- let best=null,bestScore=-1;
- for(const fs of [9,8.5,8,7.5,7,6.5,6,5.5,5]){
-  for(const cols of [1,2,3]){
-   if(cols>Math.max(1,objs.length))continue;
-   const l=buildBlocks(fs,cols),scale=Math.min(1,available/Math.max(1,l.bodyH));
-   const effective=fs*scale;
-   const score=effective+(cols===2?.03:cols===1?.02:0);
-   if(score>bestScore){best=l;best.scale=scale;bestScore=score}
+ function objCard(o,i,w){
+  const m=metaOf(o),off=isOff(o),def=kpiDef(m.kpi),sk=off?'OFF':actionPlanStatusKey(o.status),font=7.4,lh=font*1.28,bw=w-16,ops=[];let y=0;
+  const push=(h,fn)=>{const at=y;ops.push(top=>fn(top+at));y+=h};
+  const col=sk==='ACHIEVED'?[GREEN,GREEN_SOFT]:sk==='NOT_ACHIEVED'?[RED,RED_SOFT]:sk==='OFF'?[GREY,GREY_SOFT]:[ROSE,ROSE_SOFT];
+  push(22,t=>{rect(0,0,0,0);});
+  const title=apPdfWrap(o.objective_text||'—',bw,8.6,true);push(title.length*10.6+3,t=>title.forEach((l,k)=>text(X+8,t+k*10.6,8.6,l,'F2',INK)));
+  /* KPI: AC, target, finale */
+  const r=closedRes.get(String(o.objective_id))||(!plan.closed?storeRes.get(String(o.objective_id)):null),fin=r&&r.final_value!==''&&r.final_value!==null&&r.final_value!==undefined&&Number.isFinite(Number(r.final_value))?Number(r.final_value):null;
+  if(def){const target=m.target===''||m.target===null||m.target===undefined?null:Number(m.target),boxes=[['AC '+def.label,apPdfAmount(m.ac,def.unit),INK],['TARGET',apPdfAmount(target,def.unit),ROSE]];
+   let esito=null;if(fin!==null){const dl=typeof apCloseDelta==='function'?apCloseDelta(fin,target):{delta:null,pct:null},e=typeof apCloseEsito==='function'?apCloseEsito(dl.pct):null;esito={label:e?.label||'',cls:e?.cls||'na',delta:dl.delta,pct:dl.pct};boxes.push([plan.closed?'CONSOLIDATO':'CONSOLIDATO NEGOZIO',apPdfAmount(fin,def.unit),esito.cls==='ok'||esito.cls==='top'?GREEN:esito.cls==='near'?AMBER:esito.cls==='na'?INK:RED])}
+   push(28+(esito?11:0),t=>{const bwid=(bw-(boxes.length-1)*4)/boxes.length;boxes.forEach(([k,v,c],j)=>{const bx=X+8+j*(bwid+4);rect(bx,t,bwid,24,SOFT,LINE,3);text(bx+5,t+4,5.6,k,'F2',MUTED);text(bx+5,t+12,8.4,fit(v,bwid-10,8.4,true),'F2',c)});
+    if(esito)text(X+8,t+27,6.6,(esito.label||'')+(esito.pct!==null&&esito.pct!==undefined?'  ('+(esito.pct>0?'+':'')+num(esito.pct,1)+'% vs target)':''),'F2',esito.cls==='ok'||esito.cls==='top'?GREEN:esito.cls==='near'?AMBER:esito.cls==='na'?MUTED:RED)});
   }
+  /* azioni e strumenti */
+  const pairs=typeof apChecksActivePairs==='function'&&typeof apGuidedPairsFromMeta==='function'?apChecksActivePairs(apGuidedPairsFromMeta(m,o),(m.checks||[]).map(c=>({...c,saved:true}))):(Array.isArray(m.pairs)&&m.pairs.length?m.pairs.map(p=>({action:p.action,tool:(Array.isArray(p.tools)?p.tools:[p.tool]).filter(Boolean).join(' · ')})):String(o.actions||'').split(/\n+/).filter(Boolean).map(a=>({action:a,tool:''})));
+  const pairsTools=!pairs.some(p=>p.tool)&&o.tools?String(o.tools):'';
+  if(pairs.length||pairsTools){push(12,t=>text(X+8,t,6,'AZIONI E STRUMENTI','F2',MUTED));
+   pairs.forEach(p=>{const a=apPdfWrap(p.action,bw-8,font,true),tl=p.tool?apPdfWrap(p.tool,bw-8,font-.8,false):[];push(a.length*lh+tl.length*(lh-1)+3,t=>{dot(X+9,t+2.4,3.4,ROSE);a.forEach((l,k)=>text(X+16,t+k*lh,font,l,'F2',INK));tl.forEach((l,k)=>text(X+16,t+a.length*lh+k*(lh-1),font-.8,l,'F1',MUTED))})});
+   if(pairsTools){const tl=apPdfWrap('Strumenti: '+pairsTools,bw,font-.8,false);push(tl.length*(lh-1)+3,t=>tl.forEach((l,k)=>text(X+8,t+k*(lh-1),font-.8,l,'F1',MUTED)))}}
+  /* CHECK */
+  const checks=(Array.isArray(m.checks)?m.checks:[]).filter(c=>c&&c.date&&c.saved!==false).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  push(14,t=>{line(X+8,t+2,X+w-8,t+2,LINE,.5);text(X+8,t+5,6,'CHECK DI MONITORAGGIO ('+checks.length+')','F2',MUTED)});
+  if(!checks.length)push(lh+2,t=>text(X+8,t,font-.6,'Nessun CHECK registrato','F1',MUTED));
+  const maxChecks=objs.length>3?2:3;
+  checks.slice(0,maxChecks).forEach(c=>{const rows=Array.isArray(c.rows)?c.rows:[],note=c.note?apPdfWrap(c.note,bw-6,font-.8,false):[];
+   push(lh+rows.length*(lh-.6)+note.length*(lh-1)+3,t=>{text(X+8,t,font,'CHECK '+apPdfDate(c.date),'F2',INK);let xx=X+8+apPdfTextWidth('CHECK '+apPdfDate(c.date),font,true)+6;[['GREEN',[47,158,91]],['YELLOW',AMBER],['RED',[209,69,59]]].forEach(([k,cc])=>{const n=rows.filter(r=>r.light===k).length;dot(xx,t+1.2,5.6,n?cc:[226,229,232]);text(xx+7.4,t+.4,6.4,String(n),'F2',n?INK:GREY);xx+=19});
+    rows.forEach((r,k)=>{const cc=r.light==='GREEN'?[47,158,91]:r.light==='YELLOW'?AMBER:r.light==='RED'?[209,69,59]:GREY;dot(X+10,t+lh+k*(lh-.6)+2.2,3.8,cc);text(X+17,t+lh+k*(lh-.6),font-.8,fit((r.action||'')+(r.light==='RED'&&r.newAction?'  >  '+r.newAction:''),bw-12,font-.8,false),'F1',INK)});
+    note.forEach((l,k)=>text(X+10,t+lh+rows.length*(lh-.6)+k*(lh-1),font-.8,l,'F3',MUTED))})});
+  if(checks.length>maxChecks)push(lh,t=>text(X+8,t,font-1,'+ '+(checks.length-maxChecks)+(checks.length-maxChecks===1?' CHECK precedente':' CHECK precedenti'),'F1',MUTED));
+  /* ALERT */
+  const alerts=(typeof apAlertsActive==='function'?apAlertsActive(m.alerts):(Array.isArray(m.alerts)?m.alerts:[])).filter(a=>a&&a.date).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const next=alerts.find(a=>a.date>=today),lastDue=alerts.filter(a=>a.date<today).pop(),due=!off&&!plan.closed&&!next&&lastDue;
+  const al=next||lastDue;
+  push(14,t=>{line(X+8,t+2,X+w-8,t+2,LINE,.5);text(X+8,t+5,6,'ALERT','F2',MUTED)});
+  if(al){const ns=al.next_steps?apPdfWrap(al.next_steps,bw,font-.8,false):[];push(lh+ns.length*(lh-1)+2,t=>{text(X+8,t,font,due?'Alert scaduto il '+apPdfDate(al.date):next?'Prossimo alert '+apPdfDate(al.date):'Ultimo alert '+apPdfDate(al.date),'F2',due?RED:INK);ns.forEach((l,k)=>text(X+8,t+lh+k*(lh-1),font-.8,l,'F3',MUTED))})}
+  else push(lh+2,t=>text(X+8,t,font-.6,'Nessun alert impostato','F1',MUTED));
+  const note=typeof apGuidedNotes==='function'?apGuidedNotes(o.notes):String(o.notes||'');
+  if(note){const nl=apPdfWrap(note,bw,font-.8,false);push(12+nl.length*(lh-1),t=>{line(X+8,t+2,X+w-8,t+2,LINE,.5);text(X+8,t+5,6,'NOTE','F2',MUTED);nl.forEach((l,k)=>text(X+8,t+12+k*(lh-1),font-.8,l,'F1',INK))})}
+  const height=y+6;let X=0;
+  return {height,draw(x,top,h){X=x;rect(x,top,w,h,WHITE,LINE,5);rect(x,top,w,17,col[1],null,5);rect(x,top+10,w,7,col[1]);text(x+8,top+5,7.4,'OBJ '+(i+1),'F2',col[0]);pillR(x+w-6,top+3,off?'DISATTIVATO':actionPlanStatusLabel(o.status).toUpperCase(),WHITE,col[0],6);ops.forEach(fn=>fn(top))}};
  }
- // Visuals appear at fixed size: scale is only applied to analytical prose and objectives.
- drawChart(panels[0],M,chartTop);drawChart(panels[1],M+(usable-9)/2+9,chartTop);
+ const cols=Math.max(1,Math.min(3,objs.length||1)),gap=8,cardW=(usable-(cols-1)*gap)/cols;
+ const cards=objs.map((o,i)=>objCard(o,i,cardW)),rows=[];for(let i=0;i<cards.length;i+=cols)rows.push(cards.slice(i,i+cols));
+ const premiseLines=apPdfWrap(apYtdPremise(plan.premise)||'—',usable-18,7.8,false),analysisH=20+premiseLines.length*9.8;
+ const closeNote=String(plan.close_note||'').trim(),storeNote=String(plan.store_note||'').trim(),hasEsito=plan.closed||storeNote||plan.store_esito_at;
+ const esitoLines=hasEsito?[...(closeNote?apPdfWrap('Note DM: '+closeNote,usable-18,7.4,false):[]),...(storeNote?apPdfWrap('Note negozio: '+storeNote,usable-18,7.4,false):[])]:[];
+ const esitoH=hasEsito?24+Math.max(1,esitoLines.length)*9.4:0;
+ const objectivesH=16+(rows.length?rows.reduce((n,r)=>n+Math.max(...r.map(c=>c.height))+gap,0):24);
+ const bodyH=122+10+analysisH+10+objectivesH+(hasEsito?esitoH+6:0);
+ const scale=Math.min(1,available/bodyH);
  content.push('q');
- const scale=best.scale,tx=M*(1-scale),ty=(H-startBody)*(1-scale);
- if(scale<.999)content.push(scale.toFixed(5)+' 0 0 '+scale.toFixed(5)+' '+tx.toFixed(3)+' '+ty.toFixed(3)+' cm');
- let top=startBody;
- rect(M,top,usable,best.analysisH,SOFT,LINE,4);
- text(M+9,top+6,8.1,'ANALISI','F2',ROSE);
- multiline(M+9,top+19,best.font,best.premise);
- top+=best.analysisH+8;
- heading(top,'OBIETTIVI, AZIONI E MONITORAGGIO');top+=19;
- if(!best.cards.length){rect(M,top,usable,24,SOFT,LINE,3);text(M+9,top+7,8,'Nessun obiettivo inserito.','F1',MUTED)}
- for(const row of best.rows){
-  const rowH=Math.max(...row.map(c=>c.height));
-  row.forEach((card,j)=>{
-   const x=M+j*(best.width+8),o=card.o;
-   rect(x,top,best.width,rowH,WHITE,LINE,4);
-   rect(x+7,top+6,best.width-14,13,[247,241,245],null,3);
-   text(x+12,top+9,7.2,'OBJ '+(card.i+1)+' · '+(apObjDisabled(o)?'DISATTIVATO':actionPlanStatusLabel(o.status).toUpperCase()),'F2',ROSE);
-   let cy=top+23;
-   card.labels.forEach(({label,lines})=>{
-    text(x+8,cy,best.font*.82,label,'F2',MUTED);cy+=best.font+3;
-    cy+=multiline(x+8,cy,best.font,lines,'F1',INK)+4;
-   });
-  });top+=rowH+6;
- }
+ if(scale<.999)content.push(scale.toFixed(5)+' 0 0 '+scale.toFixed(5)+' '+(M*(1-scale)).toFixed(3)+' '+((H-bodyTop)*(1-scale)).toFixed(3)+' cm');
+ let top=bodyTop;const half=(usable-9)/2;
+ chart(M,top,half,'YTD · DA INIZIO ANNO',previous&&Object.keys(previous).length?previous:null);chart(M+half+9,top,half,'PERIODO ACTION PLAN · CONFRONTO AP',period);top+=122+10;
+ rect(M,top,usable,analysisH,SOFT,LINE,5);text(M+9,top+6,7.2,'ANALISI','F2',ROSE);premiseLines.forEach((l,k)=>text(M+9,top+18+k*9.8,7.8,l,'F1',INK));top+=analysisH+10;
+ text(M,top,8.4,'OBIETTIVI, AZIONI E MONITORAGGIO','F2',BLUE);line(M,top+12,W-M,top+12,LINE,.6);top+=16;
+ if(!rows.length){rect(M,top,usable,20,SOFT,LINE,4);text(M+9,top+6,7.6,'Nessun obiettivo inserito.','F1',MUTED);top+=24}
+ rows.forEach(row=>{const rh=Math.max(...row.map(c=>c.height));row.forEach((c,j)=>c.draw(M+j*(cardW+gap),top,rh));top+=rh+gap});
+ if(hasEsito){top+=-2;rect(M,top,usable,esitoH,plan.closed?GREEN_SOFT:SOFT,LINE,5);text(M+9,top+6,7.2,plan.closed?'ESITO · CHIUSO IL '+apPdfDate(plan.close_date)+(plan.closed_by?' DA '+String(plan.closed_by).toUpperCase():''):'ESITO DEL NEGOZIO (in attesa di chiusura DM)','F2',plan.closed?GREEN:ROSE);
+  (esitoLines.length?esitoLines:['Nessuna nota di chiusura.']).forEach((l,k)=>text(M+9,top+19+k*9.4,7.4,l,'F1',INK))}
  content.push('Q');
- line(M,H-24,W-M,H-24,LINE,.65);
- text(M,H-19,6.8,'MIROGLIO FASHION  |  FIORELLA RUBINO  |  ACTION PLAN','F2',MUTED);
- text(W-M-68,H-19,6.8,'1 / 1 · A4','F1',MUTED);
+ line(M,footTop,W-M,footTop,LINE,.65);
+ text(M,footTop+6,6.6,'MIROGLIO FASHION  |  FIORELLA RUBINO  |  ACTION PLAN','F2',MUTED);
+ textR(W-M,footTop+6,6.6,'Creato il '+apPdfDate(today)+'  ·  1 / 1 · A4','F1',MUTED);
  const stream=actionPlanPdfBytesFromText(content.join('\n')),frBytes=actionPlanPdfBase64Bytes(ACTION_PLAN_FR_JPEG_B64),miBytes=actionPlanPdfBase64Bytes(ACTION_PLAN_MIROGLIO_JPEG_B64),objsPdf=[];
  objsPdf[1]=actionPlanPdfBuildObject(1,actionPlanPdfBytesFromText('<< /Type /Catalog /Pages 2 0 R >>'));objsPdf[2]=actionPlanPdfBuildObject(2,actionPlanPdfBytesFromText('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));objsPdf[3]=actionPlanPdfBuildObject(3,actionPlanPdfBytesFromText(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> /XObject << /ImFR 7 0 R /ImMI 8 0 R >> >> /Contents 9 0 R >>`));objsPdf[4]=actionPlanPdfBuildObject(4,actionPlanPdfBytesFromText('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'));objsPdf[5]=actionPlanPdfBuildObject(5,actionPlanPdfBytesFromText('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'));objsPdf[6]=actionPlanPdfBuildObject(6,actionPlanPdfBytesFromText('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>'));objsPdf[7]=actionPlanPdfBuildStreamObject(7,`/Type /XObject /Subtype /Image /Width ${ACTION_PLAN_FR_JPEG_SIZE[0]} /Height ${ACTION_PLAN_FR_JPEG_SIZE[1]} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`,frBytes);objsPdf[8]=actionPlanPdfBuildStreamObject(8,`/Type /XObject /Subtype /Image /Width ${ACTION_PLAN_MIROGLIO_JPEG_SIZE[0]} /Height ${ACTION_PLAN_MIROGLIO_JPEG_SIZE[1]} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`,miBytes);objsPdf[9]=actionPlanPdfBuildStreamObject(9,'',stream);objsPdf[10]=actionPlanPdfBuildObject(10,actionPlanPdfBytesFromText(`<< /Title (${actionPlanPdfEscape('Action Plan - '+(st?.name||'Negozio'))}) /Author (Miroglio Fashion - Fiorella Rubino) /Creator (AGENDA DM) >>`));
  const header=new Uint8Array([37,80,68,70,45,49,46,52,10,37,226,227,207,211,10]),parts=[header],offsets=[0];let pos=header.length;for(let i=1;i<=10;i++){offsets[i]=pos;parts.push(objsPdf[i]);pos+=objsPdf[i].length}const xrefPos=pos;let xref='xref\n0 11\n0000000000 65535 f \n';for(let i=1;i<=10;i++)xref+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';xref+=`trailer\n<< /Size 11 /Root 1 0 R /Info 10 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;parts.push(actionPlanPdfBytesFromText(xref));return actionPlanPdfConcat(parts)

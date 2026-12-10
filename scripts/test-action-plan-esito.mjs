@@ -39,6 +39,6 @@ assert.equal(closed[0].final,21,'dopo la chiusura valgono i valori del DM');
 assert.equal(ctx.apCloseRows({closed:true,objectives:[{objective_id:'O1',objective_text:'CR',notes:''}],store_results:[{objective_id:'O1',final_value:23.5}],close_results:[]})[0].final,null,'piano chiuso senza risultati DM: non si mostrano i valori del negozio come finali');
 assert.equal(ctx.apIsoDay('2026-11-29T23:30:00.000Z'),'2026-11-30','giorno in ora italiana');
 for(const x of ["'saveActionPlanEsito'",'id="apCloseStoreNote"','NOTE NEGOZIO','NOTE DM','SALVA ESITO',"' no-date'"])assert.ok(guided.includes(x),'maschera: '+x);
-assert.ok(app.includes('data-action-plan-store-esito="${p.plan_id}"')&&app.includes("canStoreEsito:currentUser?.role==='STORE'")&&app.includes("apOpenClosePage(planOf(b.dataset.actionPlanStoreEsito))"),'tasto COMPILA ESITO nella riga del negozio');
+assert.ok(app.includes('data-action-plan-store-esito="\'+p.plan_id+\'"')&&app.includes("canStoreEsito:currentUser?.role==='STORE'")&&app.includes("apOpenClosePage(planOf(b.dataset.actionPlanStoreEsito))"),'tasto COMPILA ESITO nella riga del negozio');
 assert.ok(api.includes("saveActionPlanEsito:['actionPlan','audit']"),'cache API');
 console.log('PASS: recap STEP 04, alert reimpostato, COMPILA ESITO negozio');

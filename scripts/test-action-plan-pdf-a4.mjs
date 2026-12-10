@@ -26,7 +26,7 @@ const ctx={
  actionPlanStatusLabel:s=>s==='ACHIEVED'?'Raggiunto':'In corso',
  actionPlanPct:(ach,total)=>total?ach/total*100:0,
  actionPlanPctFmt:n=>String(Math.round(n))+'%',
- Uint8Array,Number,String,Math,Array,Object,JSON,RegExp,atob,decodeURIComponent,encodeURIComponent,console
+ Uint8Array,Number,String,Math,Array,Object,JSON,RegExp,Date,Map,atob,decodeURIComponent,encodeURIComponent,console
 };
 vm.createContext(ctx);
 vm.runInContext(app.slice(calcStart,calcEnd)+'\n'+guide.slice(notesStart,notesEnd)+'\n'+app.slice(start,end)+'\nthis.build=buildActionPlanPdfBytes;',ctx);
@@ -39,10 +39,15 @@ function inspect(plan){
  assert.ok(src.includes('(ACTION PLAN)'),'Titolo PDF');
  assert.ok(src.includes('INCASSATO AC'),'Importi AC in grafico');
  assert.ok(src.includes('OBIETTIVI, AZIONI E MONITORAGGIO'),'Dettaglio obiettivi');
- assert.ok(src.includes('OWNER / TIMING'),'Responsabilita e frequenza');
- assert.ok(src.includes('NEXT STEPS / NOTE'),'Note di monitoraggio');
+ /* 10/12/2026: OWNER / TIMING (campi eliminati dall'app) sostituiti da azioni con strumenti, CHECK e alert. */
+ assert.ok(src.includes('(AZIONI E STRUMENTI)'),'Azioni con i loro strumenti');
+ assert.ok(src.includes('(CHECK DI MONITORAGGIO'),'CHECK di monitoraggio');
+ assert.ok(src.includes('(ALERT)'),'Alert');
+ assert.ok(src.includes('(ANALISI)'),'Analisi');
+ assert.ok(src.includes('(NOTE)'),'Note dell obiettivo');
  assert.ok(src.includes('(YTD '),'Grafico YTD');
- assert.ok(src.includes('(PERIODO ACTION PLAN)'),'Grafico periodo');
+ assert.ok(src.includes('(PERIODO ACTION PLAN'),'Grafico periodo');
+ assert.ok(!/\/(F[123]) [0-9.]+ Tf [^\n]*\(\?\)/.test(src),'Nessun carattere non stampabile al posto dei simboli');
  return src;
 }
 const premise='Analisi del distretto con situazione economica, traffico, conversione e opportunita. '.repeat(14);
@@ -52,4 +57,11 @@ assert.ok(simple.includes('(OBJ 1'),'Primo obiettivo');
 const heavy=inspect({...base,premise:premise.repeat(5)+'\n[APYTD1:'+b64(JSON.stringify({...v,period:v}))+']',objectives:[1,2,3,4,5].map(objective)});
 assert.ok(heavy.includes('(OBJ 5'),'Ultimo obiettivo non deve essere omesso');
 assert.ok(!heavy.includes('NaN')&&!heavy.includes('Infinity'),'Coordinate PDF valide');
-console.log('PASS: PDF A4 verticale 1 pagina, grafici YTD e periodo, analisi, obiettivi, azioni, strumenti, owner, timing e note');
+/* Piano guidato chiuso: KPI di partenza, target, consolidato con esito, CHECK con luci, alert ed ESITO finale. */
+{const ctx2={...ctx};vm.createContext(ctx2);vm.runInContext(app.slice(calcStart,calcEnd)+'\n'+guide+'\n'+app.slice(start,end)+'\nthis.build=buildActionPlanPdfBytes;',ctx2);
+ const enc=m=>'[APOBJ2:'+Buffer.from(encodeURIComponent(JSON.stringify(m))).toString('base64')+']';
+ const o={objective_id:'O1',objective_text:'UPT da 1,5 a 1,8',status:'ACHIEVED',notes:enc({kpi:'upt',ac:1.5,target:1.8,pairs:[{action:'Total look pronti',tools:['Book foto look del negozio ★']}],alerts:[{date:'2026-10-20',next_steps:'Rivedere i total look'}],checks:[{id:'C1',date:'2026-10-10',note:'Team allineato',rows:[{action:'Total look pronti',light:'GREEN'}],saved:true}]})};
+ const src=Buffer.from(ctx2.build({...base,end_date:'2026-10-31',closed:true,close_date:'2026-11-02',closed_by:'Dm Prova',close_note:'Ottimo lavoro',close_results:[{objective_id:'O1',final_value:1.9}],objectives:[o]})).toString('latin1');
+ for(const t of ['(CHIUSO 02/11/2026)','(AC UPT)','(TARGET)','(CONSOLIDATO)','(1,9 pz)','(Oltre l','(CHECK 10/10/2026)','(Total look pronti)','(Ultimo alert 20/10/2026)','(ESITO','(Note DM: Ottimo lavoro)','(Book foto look del negozio *)'])assert.ok(src.includes(t),'PDF chiuso: manca '+t);
+ assert.ok(src.includes('/Count 1'),'Sempre una pagina');}
+console.log('PASS: PDF A4 verticale 1 pagina: stato, date, avanzamento, grafici YTD e periodo, analisi, obiettivi con KPI, target ed esito, azioni e strumenti, CHECK, alert ed esito finale');

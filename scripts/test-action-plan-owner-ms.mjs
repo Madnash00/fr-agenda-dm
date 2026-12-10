@@ -36,9 +36,10 @@ assert.ok(grafico.includes("amount=(value>0?'+':'')+apYtdEuro(value);"),
 assert.ok(!grafico.includes('apYtdPercent'),'Nessuna formattazione percentuale nel grafico d impatto');
 /* Dal 23/11/2026 la MS e un impatto in euro come gli altri KPI (scontrini
    multipli x pezzi in piu x ASP): nel PDF stessa scala e stessa unita. */
-assert.ok(app.includes("const v=num(val/1000,1)+'k';")&&app.includes("const denom=Math.max(1,...vals.map(z=>Math.abs(z[1])||0));"),
+/* PDF rifatto il 10/12/2026: stessa regola, una sola scala per tutte le colonne. */
+assert.ok(app.includes("(val>0?'+':'')+num(val/1000,1)+'k'")&&app.includes("den=Math.max(1,...vals.map(z=>Math.abs(z[1])||0))"),
  'Nel PDF anche la colonna MS e in migliaia di euro, sulla stessa scala');
-assert.ok(app.includes("'Impatto vs AP (k EUR)'"),'E la didascalia del PDF lo dichiara');
+assert.ok(app.includes("'Impatto economico del delta KPI vs AP (k EUR). Scenari indipendenti, non sommabili.'"),'E la didascalia del PDF lo dichiara');
 assert.ok(!app.includes('function apYtdPercent('),
  'Il formattatore percentuale non serve piu: lasciarlo sarebbe codice morto');
 

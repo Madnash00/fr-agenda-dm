@@ -28,8 +28,9 @@ const legacy={objective_text:'Vecchio',notes:''};ctx.apObjSetDisabled(legacy);as
 // fuori dai monitoraggi: badge
 assert.equal(ctx.apAlertBadgeCount([{objectives:[o,{notes:enc({alerts:[{date:'2026-11-21'}]})}]}],'2026-11-23'),1,'Il badge ignora gli obiettivi disattivati');
 // tabella e PDF contano solo gli attivi
-assert.ok(app.includes("activeObjs=objs.filter(apObjActive),tot=objs.length?activeObjs.length"),'N. OBJ e Raggiunti senza i disattivati');
-assert.ok(app.includes("['OBJ',String(activeObjs.length)]")&&app.includes("apObjDisabled(o)?'DISATTIVATO'"),'PDF: conteggi senza disattivati, etichetta DISATTIVATO');
+/* Lista recap e PDF rifatti il 10/12/2026: stessa regola sugli obiettivi disattivati. */
+assert.ok(app.includes("active=objs.filter(o=>!isOff(o));")&&app.includes("tot=objs.length?active.length:Number(p?.objective_count)||0"),'N. OBJ e Raggiunti senza i disattivati');
+assert.ok(app.includes("['OBJ ATTIVI',String(active.length)]")&&app.includes("off?'DISATTIVATO':actionPlanStatusLabel(o.status).toUpperCase()"),'PDF: conteggi senza disattivati, etichetta DISATTIVATO');
 // il tasto
 assert.ok(!app.includes('data-ap-obj-remove')&&app.includes('data-ap-obj-disable')&&app.includes('>DISATTIVA</button>'),'ELIMINA diventa DISATTIVA');
 assert.ok(app.includes("apConfirmDisable('OBJ '"),'Con finestra di conferma');
