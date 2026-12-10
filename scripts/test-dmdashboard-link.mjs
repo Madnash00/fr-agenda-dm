@@ -67,7 +67,7 @@ const monitor=tastoCon('stock-monitor');
 assert.ok(monitor.includes('data-external-url="https://claude.ai/artifact/DjCHc1DTvwXCfXRMiEAt6B?sk=M-3Rwt9hbFJ-EFZxsfXdsQ"'),'STOCK MONITOR deve puntare al collegamento richiesto');
 assert.ok(monitor.includes('<span>STOCK MONITOR</span>'),'Il tasto deve chiamarsi STOCK MONITOR');
 assert.ok(monitor.includes('admin-only')&&monitor.includes('rm-launch-access'),'STOCK MONITOR deve essere visibile a DM e RM');
-assert.ok(html.indexOf('stock-monitor')>html.indexOf('wop-app/?mode=store-calendar'),'STOCK MONITOR va sotto WOP');
+assert.ok(html.indexOf('stock-monitor')>html.indexOf('Wop2/?mode=store-calendar'),'STOCK MONITOR va sotto WOP');
 assert.ok(html.indexOf('sfs-tool')>html.indexOf('stock-monitor'),'SFS TOOL va subito sotto STOCK MONITOR');
 assert.ok(html.indexOf('sfs-tool')<html.indexOf('data-dm-dashboard'),'Fra STOCK MONITOR e SFS TOOL non deve esserci altro');
 assert.equal((html.match(/DjCHc1DTvwXCfXRMiEAt6B/g)||[]).length,1,'Un solo tasto per quel collegamento');

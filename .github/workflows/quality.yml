@@ -112,5 +112,7 @@ jobs:
         run: node scripts/test-action-plan-chiusura.mjs
       - name: Gestione Profili · voci, collegamenti e descrizioni
         run: node scripts/test-gestione-profili.mjs
+      - name: WOP negozio sul nuovo WOP in sola lettura
+        run: node scripts/test-wop-negozio-link.mjs
       - name: Synthetic client cache benchmark
         run: node scripts/benchmark-api-client.mjs
