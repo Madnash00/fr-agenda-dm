@@ -16,9 +16,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32-r35.png">
 <link rel="stylesheet" href="./assets/css/app.css?v=1f9be03236fc3662">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script defer src="./assets/js/cloud-api.js?v=7a24409eab340c38"></script>
+<script defer src="./assets/js/cloud-api.js?v=643a6c655847665f"></script>
 <script defer src="./assets/js/action-plan-guided.js?v=0e7241c8b5fb9248"></script>
-<script defer src="./assets/js/app.js?v=1c040a948cf35180"></script>
+<script defer src="./assets/js/app.js?v=6427f754b3373954"></script>
 <link rel="stylesheet" href="./assets/css/personnel-hours.css?v=cb3a6e4e680ccc68">
 <script defer src="./assets/js/ferie-dm.js?v=9b4e9ce0abcdce21"></script>
 <script defer src="./assets/js/personnel-hours.js?v=c73f5b2a4a224e50"></script>
@@ -338,7 +338,7 @@
   <div class="holiday-toolbar-group"><p id="holidayPlanningMeta" class="holiday-view-note"></p><span id="holidaySaveStatus" class="holiday-saving" aria-live="polite"></span><button type="button" class="btn small hidden" id="retryHolidaySaveBtn">RIPROVA SALVATAGGIO</button></div>
  </div>
  <div class="card holiday-summary-card">
-  <div class="section-head"><div><h3>Quadro ferie dipendenti</h3><p class="muted">Le ore programmate/godute e le ore residue si aggiornano automaticamente dal planning giornaliero. Trascina il simbolo ⋮⋮ davanti al nome per riordinare i dipendenti.</p></div><button id="addHolidayEmployeeBtn" class="btn primary store-only">Aggiungi dipendente</button></div>
+  <div class="section-head"><div><h3>Quadro ferie dipendenti<span id="holidaySummaryYear"></span></h3><p class="muted">Ogni anno ha il suo quadro: scegliendo un anno nuovo la tabella riparte da zero, gli anni precedenti restano come storico. Le ore programmate/godute e le ore residue si aggiornano automaticamente dal planning giornaliero. Trascina il simbolo ⋮⋮ davanti al nome per riordinare i dipendenti.</p></div><button id="addHolidayEmployeeBtn" class="btn primary store-only">Aggiungi dipendente</button></div>
   <div id="holidayEmployeeSummary" class="table-scroll"><div class="empty">Seleziona un negozio per caricare il planning.</div></div>
  </div>
  <div class="card holiday-planning-card">
