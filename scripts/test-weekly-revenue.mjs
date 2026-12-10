@@ -12,8 +12,8 @@ const fogli={};
 const ctx={Number,String,Math,Object,Array,Set,Map,JSON,console,isFinite,
  XLSX:{utils:{sheet_to_json:sh=>fogli[sh]}}};
 vm.createContext(ctx);
-for(const n of ['function normalizeHolidayImportHeader(','function weeklyRevenueHasData(','function weeklyRevenueValue(','function weeklyRevenueEuro(','function weeklyRevenueDelta(','function weeklyRevenueCell(','function weeklyRevenueParseWorkbook('])vm.runInContext(estrai(n),ctx);
-vm.runInContext("var esc=s=>String(s)",ctx);
+for(const n of ['function normalizeHolidayImportHeader(','function mondayOf(','function commercialWeekInfo(','function weeklyRevenueHasData(','function weeklyRevenueRaw(','function weeklyRevenueSource(','function weeklyRevenueValue(','function weeklyRevenueEuro(','function weeklyRevenueDelta(','function weeklyRevenueCell(','function weeklyRevenueParseWorkbook('])vm.runInContext(estrai(n),ctx);
+vm.runInContext("var esc=s=>String(s)",ctx);ctx.Date=Date;
 
 // --- file come quello aziendale: confronto, due fogli per settimana, formato lungo ---
 const wb=(nomi)=>({SheetNames:nomi,Sheets:Object.fromEntries(nomi.map(n=>[n,n]))});
@@ -62,10 +62,25 @@ const corta=ctx.weeklyRevenueCell({years:{'2026':{weeks:{'1':25300}},'2025':{wee
 assert.ok(corta.html.includes('AP 25,3k €')&&corta.html.includes('APP 20k €')&&corta.html.includes('+26,5%'),'Settimana spezzata a inizio o fine anno: formato compatto, con AP, APP e percentuale');
 assert.ok(ctx.weeklyRevenueCell(rev,2026,1,7).html.includes('Δ n.d.'),'Senza APP il delta e dichiarato non disponibile');
 
+// --- settimane commerciali (10/12/2026): W01 contiene il 1 gennaio, W53 = W01 dell'anno dopo ---
+const cw=(y,m,d)=>{const w=ctx.commercialWeekInfo(new Date(y,m-1,d));return w.year+'-W'+w.week};
+assert.equal(cw(2027,1,1),'2027-W1','Venerdi 1/1/2027: W01 del 2027 (in ISO sarebbe la W53 del 2026)');
+assert.equal(cw(2027,1,3),'2027-W1');assert.equal(cw(2027,1,4),'2027-W2','Lunedi 4/1/2027: W02');
+assert.equal(cw(2027,12,31),'2027-W53');assert.equal(cw(2026,1,1),'2026-W1');assert.equal(cw(2026,1,5),'2026-W2');
+assert.equal(cw(2026,12,27),'2026-W52');assert.equal(cw(2026,12,28),'2026-W53','28/12/2026: W53 del 2026, stessa settimana della W01 2027');
+assert.equal(cw(2026,3,30),'2026-W14','Il cambio dell ora legale non sposta la settimana');
+const rc={years:{'2026':{weeks:{'1':1000,'2':1200,'53':700}},'2025':{weeks:{'1':900,'2':1100}},'2024':{weeks:{'52':500}}}};
+const p02=ctx.weeklyRevenueCell(rc,2027,2,7);assert.equal(p02.ap,1200,'Planning 2027 W02 (4-10/1/2027): AP 2026 W02');assert.equal(p02.app,1100);
+const p53=ctx.weeklyRevenueCell(rc,2026,53,4);
+assert.equal(p53.ap,1000,'Planning 2026 W53: la W53 2025 coincide con la W01 2026');assert.equal(p53.app,900,'e la W53 2024 con la W01 2025');
+assert.ok(p53.title.includes('(= W01 2026)')&&p53.title.includes('(= W01 2025)'),'Il tooltip dichiara la settimana usata');
+assert.equal(ctx.weeklyRevenueCell(rc,2027,53,5).ap,700,'Planning 2027 W53: AP 2026 W53 presente nel file');
+assert.equal(ctx.weeklyRevenueCell({years:{'2026':{weeks:{'53':700}}}},2028,1,2).ap,700,'Senza W01 2027 nel file vale la W53 2026, stessa settimana');
+assert.equal(ctx.weeklyRevenueCell(rc,2027,1,3).ap,1000,'Planning 2027 W01: AP 2026 W01, nessun salto di una settimana');
 // --- integrazione in pagina ---
 assert.ok(/id="holidayPeriodReload"[^>]*>Ricarica<\/button>\s*<button id="importWeeklyRevenueBtn"[^>]*>Importa fatturato<\/button>/.test(html),'Pulsante in Periodi Negozi');
 const grid=estrai('function renderHolidayGrid(');
-assert.ok(grid.includes('weeklyRevenueCell(rev,w.year,w.week,x.span)')&&grid.includes("' with-revenue':''"),'Il planning (DM e NEGOZIO usano la stessa griglia) mostra il fatturato sotto ogni settimana');
+assert.ok(grid.includes('weeklyRevenueCell(rev,w.year,w.week,x.span)')&&grid.includes('const w=commercialWeekInfo(dates[x.start])')&&!grid.includes('isoWeekInfo')&&grid.includes("' with-revenue':''"),'Il planning (DM e NEGOZIO usano la stessa griglia) mostra il fatturato sotto ogni settimana');
 const modale=estrai('function openWeeklyRevenueImportModal(');
 assert.ok(!modale.includes('<select')&&!/A quale anno/.test(modale),'La maschera non chiede l anno');
 assert.ok(modale.includes('Planning <strong>${y}</strong> → AP ${y-1}'),'Spiega a quale planning va ciascun anno');
