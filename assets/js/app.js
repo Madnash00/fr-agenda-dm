@@ -1470,10 +1470,17 @@ function renderHolidayPlanningAllStores(){
  }
  const grid=$('#holidayPlanningGrid');if(grid)grid.innerHTML='<div class="empty">Vista TUTTI: seleziona un singolo negozio dal menu per consultare il planning giornaliero dei dipendenti.</div>';
 }
+function holidayPlanningYear(){return Number(holidayPlanningCache?.year)||Number($('#holidayYear')?.value)||new Date().getFullYear()}
 function renderHolidaySummary(){
  const host=$('#holidayEmployeeSummary');if(!host||!holidayPlanningCache)return;
- const readOnly=!!holidayPlanningCache.read_only,emps=holidayPlanningCache.employees||[];
- if(!emps.length){host.innerHTML=`<div class="empty">${readOnly?'Il negozio non ha ancora inserito dipendenti.':'Aggiungi il primo dipendente per iniziare il planning ferie.'}</div>`;return}
+ const readOnly=!!holidayPlanningCache.read_only,emps=holidayPlanningCache.employees||[],year=holidayPlanningYear(),yearLabel=$('#holidaySummaryYear');
+ if(yearLabel)yearLabel.textContent=holidayPlanningCache.all_stores?'':` ${year}`;
+ if(!emps.length){
+  // Quadro per anno: un anno nuovo parte vuoto; il negozio puo' ripartire dai nomi dell'anno prima.
+  const prev=Number(holidayPlanningCache.previous_year_employees)||0,canCopy=!readOnly&&currentUser?.role==='STORE'&&prev>0;
+  host.innerHTML=`<div class="empty holiday-year-empty">${readOnly?`Il negozio non ha ancora inserito dipendenti nel ${year}.`:`Quadro ferie ${year} vuoto: aggiungi i dipendenti per iniziare il planning.`}${canCopy?`<p class="muted">Lo storico del ${year-1} resta consultabile selezionando quell'anno.</p><button type="button" class="btn" id="copyHolidayEmployeesBtn">COPIA DIPENDENTI DAL ${year-1}</button>`:''}</div>`;
+  const btn=$('#copyHolidayEmployeesBtn');if(btn)btn.onclick=()=>copyHolidayEmployeesFromPreviousYear(btn);
+  return}
  const head=`<tr><th>Nome Dipendente</th><th>Ore Residue AP</th><th>Ore Proiettate AC</th><th>Ore Totali AC+AP</th><th>Ore Programmate e Godute AC</th><th>Ore Residue AC+AP</th><th>Smaltimento Ferie</th>${!readOnly?'<th></th>':''}</tr>`;
  const body=emps.map(emp=>{const m=holidayMetrics(emp),id=String(emp.employee_id),name=esc(emp.employee_name||'');return `<tr data-holiday-summary="${id}" ${!readOnly?`data-holiday-sort-id="${id}" draggable="true"`:''}>
   <td>${readOnly?`<strong>${name}</strong>`:`<button type="button" class="holiday-drag-handle" draggable="true" aria-label="Trascina o usa le frecce per spostare ${name}" title="Trascina per riordinare · frecce su/giù per spostare">⋮⋮</button><input class="holiday-name-input" data-holiday-emp-field="employee_name" data-employee-id="${id}" value="${name}">`}</td>
@@ -1510,12 +1517,18 @@ function wireHolidayEmployeeDrag(){
  host.addEventListener('pointercancel',()=>{gesture=null;host.querySelectorAll('[data-holiday-sort-id]').forEach(x=>x.classList.remove('holiday-drag-target'))});
 }
 let holidayOrderSaving=false;
+async function copyHolidayEmployeesFromPreviousYear(btn){
+ if(currentUser?.role!=='STORE'||!holidayPlanningCache||holidayPlanningCache.read_only)return;
+ const year=holidayPlanningYear();if(btn)btn.disabled=true;
+ try{const r=await window.agendaCloudApi.request('copyHolidayEmployeesFromPreviousYear',{year});await loadHolidayPlanning(true);toast(r&&r.copied?`${r.copied} dipendenti copiati dal ${year-1}: inserisci le ore del ${year}`:'Nessun dipendente da copiare')}
+ catch(err){if(btn)btn.disabled=false;toast(err.message||'Copia non riuscita',true)}
+}
 async function reorderHolidayEmployees(from,to){
  if(holidayOrderSaving||currentUser?.role!=='STORE'||!holidayPlanningCache||holidayPlanningCache.read_only||from===to)return;
  const emps=holidayPlanningCache.employees,prev=emps.slice(),i=emps.findIndex(x=>String(x.employee_id)===from),j=emps.findIndex(x=>String(x.employee_id)===to);
  if(i<0||j<0)return;
  emps.splice(j,0,...emps.splice(i,1));holidayOrderSaving=true;renderHolidaySummary();renderHolidayGrid();setHolidaySaveStatus('Salvo ordine…');
- try{await window.agendaCloudApi.request('saveHolidayEmployeeOrder',{employee_ids:emps.map(x=>String(x.employee_id))});setHolidaySaveStatus('Ordine salvato','ok')}
+ try{await window.agendaCloudApi.request('saveHolidayEmployeeOrder',{year:holidayPlanningYear(),employee_ids:emps.map(x=>String(x.employee_id))});setHolidaySaveStatus('Ordine salvato','ok')}
  catch(err){holidayPlanningCache.employees=prev;renderHolidaySummary();renderHolidayGrid();setHolidaySaveStatus('Ordine non salvato','error');toast(err.message||'Errore nel salvataggio ordine',true)}
  finally{holidayOrderSaving=false}
 }
@@ -1769,8 +1782,8 @@ async function flushHolidayPlanQueue(forceRetry=false){
 }
 function addHolidayEmployee(){
  if(currentUser?.role!=='STORE')return;
- showModal('Aggiungi dipendente',`<form id="holidayEmployeeForm" class="form-grid"><label class="full">Nome Dipendente<input id="heName" required></label><label>Ore Residue AP<input id="heResidual" type="number" step="0.25" value="0"></label><label>Ore Proiettate AC<input id="heProjected" type="number" min="0" step="0.25" value="0"></label><div class="full" style="display:flex;justify-content:flex-end"><button class="btn primary">Aggiungi</button></div></form>`);
- $('#holidayEmployeeForm').onsubmit=async e=>{e.preventDefault();try{await window.agendaCloudApi.request('createHolidayEmployee',{employee_name:$('#heName').value.trim(),residual_ap_hours:holidayHours($('#heResidual').value),projected_ac_hours:holidayHours($('#heProjected').value)});closeModal();await loadHolidayPlanning();toast('Dipendente aggiunto')}catch(err){toast(err.message,true)}}
+ showModal(`Aggiungi dipendente · ${holidayPlanningYear()}`,`<form id="holidayEmployeeForm" class="form-grid"><label class="full">Nome Dipendente<input id="heName" required></label><label>Ore Residue AP<input id="heResidual" type="number" step="0.25" value="0"></label><label>Ore Proiettate AC<input id="heProjected" type="number" min="0" step="0.25" value="0"></label><div class="full" style="display:flex;justify-content:flex-end"><button class="btn primary">Aggiungi</button></div></form>`);
+ $('#holidayEmployeeForm').onsubmit=async e=>{e.preventDefault();try{await window.agendaCloudApi.request('createHolidayEmployee',{year:holidayPlanningYear(),employee_name:$('#heName').value.trim(),residual_ap_hours:holidayHours($('#heResidual').value),projected_ac_hours:holidayHours($('#heProjected').value)});closeModal();await loadHolidayPlanning();toast('Dipendente aggiunto')}catch(err){toast(err.message,true)}}
 }
 async function deleteHolidayEmployee(id){
  const emp=holidayPlanningCache?.employees?.find(x=>String(x.employee_id)===String(id));if(!emp)return;

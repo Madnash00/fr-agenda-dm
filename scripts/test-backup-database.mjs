@@ -10,7 +10,7 @@ const card=audit.match(/<div class="card dbbackup-card[^"]*"[\s\S]*?<div id="dbB
 assert.ok(card,'box Backup database dentro Audit & Export');
 assert.ok(/class="card dbbackup-card super-admin-only"/.test(card[0]),'box visibile solo al profilo ADMIN');
 assert.ok(card[0].includes('id="dbBackupExport"')&&/<input type="file" id="dbBackupImport" accept="application\/json,\.json" hidden>/.test(card[0]),'tasti ESPORTA e IMPORTA');
-assert.ok(/2026-12-10-backup-database-v41/.test(api),'frontend allineato al backend V41');
+{const m=api.match(/EXPECTED_BACKEND_BUILD\s*=\s*['"][^'"]*-v(\d+)['"]/);assert.ok(m&&Number(m[1])>=41,'frontend allineato a un backend con il backup (V41 o successivo)');}
 const start=app.indexOf("const DB_BACKUP_FORMAT="),end=app.indexOf('function dbBackupWire(');
 assert.ok(start>0&&end>start,'funzioni backup presenti');
 const ctx={JSON,Object,Array,Number,String,Error,Date,esc:s=>String(s)};vm.createContext(ctx);
