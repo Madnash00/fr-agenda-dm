@@ -21,19 +21,26 @@ assert.ok(app.includes("const startStep=plan?.plan_id&&!plan.is_draft&&")&&app.i
 assert.ok(app.includes("stepper.className='ap-stepper'"),'barra di avanzamento degli step');
 
 // --- catalogo del PPT ---
-assert.equal(ctx.AP_PPT_ACTIONS.length,18,'18 azioni');
-assert.deepEqual([...ctx.apCatalogFor('cr')].map(a=>a.n),[1,2,3,4,5,6],'CR: azioni 1-6');
-assert.deepEqual([...ctx.apCatalogFor('asp')].map(a=>a.n),[7,8,9,10,11,12],'ASP: azioni 7-12');
-assert.deepEqual([...ctx.apCatalogFor('atv')].map(a=>a.n),[7,8,9,10,11,12],'ATV (= AVT): stesso gruppo di ASP');
-assert.deepEqual([...ctx.apCatalogFor('upt')].map(a=>a.n),[13,14,15,16,17,18],'UPT: azioni 13-18');
-assert.deepEqual([...ctx.apCatalogFor('ms')].map(a=>a.n),[13,14,15,16,17,18],'MS: stesso gruppo di UPT');
+/* 10/12/2026: file aggiornato "Piani di azione: CR, ASP + AVT, UPT + MS", 13 azioni numerate per gruppo. */
+assert.equal(ctx.AP_PPT_ACTIONS.length,13,'13 azioni');
+const nomi=k=>[...ctx.apCatalogFor(k)].map(a=>a.n+'. '+a.action);
+assert.deepEqual(nomi('cr'),['1. Planning orario sui flussi','2. Aggancio e accoglienza','3. Indagine','4. Allestimento e disponibilità taglie'],'CR: 4 azioni');
+assert.deepEqual(nomi('asp'),['1. Visual a valore','2. Magazzino a semaforo','3. Obiettivi individuali e coaching','4. Proposta dal prezzo più alto','5. Comunicare il valore del capo'],'ASP + AVT: 5 azioni');
+assert.deepEqual(nomi('atv'),nomi('asp'),'ATV (= AVT): stesse azioni e strumenti di ASP');
+assert.deepEqual(nomi('upt'),['1. Camerino “+1”','2. Total look pronti','3. Accessori e acquisto d\'impulso','4. Obiettivi pezzi, MS oppure capo eroe'],'UPT + MS: 4 azioni');
+assert.deepEqual(nomi('ms'),nomi('upt'),'MS: stesse azioni e strumenti di UPT');
 const a2=ctx.apCatalogAction('cr','Aggancio e accoglienza');
-assert.ok(a2.how[0].startsWith('Saluto e contatto visivo')&&a2.tools.includes('My T. n°5 (aggancio)')&&a2.verify==='CR, n° nuove fidelity','ogni azione con COME, strumenti e verifica');
+assert.ok(a2.how.length===5&&a2.how[0].startsWith('Saluto e contatto visivo')&&a2.tools.length===5&&a2.tools.includes('Obiettivo individuale di SC')&&a2.tools.includes('Studio e ripasso del brand book per presentare il brand'),'ogni azione con il suo COME e i suoi strumenti');
+assert.equal(ctx.apCatalogAction('asp','Magazzino a semaforo').verify,'ASP','verifica dove indicata nel file');
+assert.equal(ctx.apCatalogAction('ms','Obiettivi pezzi, MS oppure capo eroe').verify,'UPT, % vendite multiple','verifica UPT + MS');
+assert.ok(ctx.apCatalogAction('atv','Proposta dal prezzo più alto').tools.includes('Carrello di esercitazione'),'strumenti ASP validi anche per ATV');
+assert.ok(ctx.apCatalogAction('cr','Indagine').verify===undefined,'nessuna verifica inventata dove il file non la indica');
+assert.ok(ctx.AP_PPT_ACTIONS.filter(a=>a.tools.some(t=>t.endsWith('★'))).length===3,'★ sui 3 strumenti da preparare in negozio');
 assert.ok(ctx.AP_PPT_ACTIONS.every(a=>a.how.length&&a.tools.length&&!a.tools.some(t=>/^verifica/i.test(t))),'nessuna riga "Verifica" tra gli strumenti');
-const h=ctx.apGuidedPairsHtml('cr',[{action:'Aggancio e accoglienza',tools:['My T. n°5 (aggancio)','Role play al briefing di apertura','Liste clienti CRM per le chiamate']}]);
+const h=ctx.apGuidedPairsHtml('cr',[{action:'Aggancio e accoglienza',tools:['Obiettivo individuale di SC','Studio e ripasso del brand book per presentare il brand','Liste clienti CRM per le chiamate']}]);
 assert.ok(h.includes('COME · AZIONI CONCRETE')&&h.includes('Saluto e contatto visivo'),'il COME è integrato nell azione');
 assert.ok(h.includes('value="Obiettivo individuale nuove fidelity" disabled')&&h.includes('3 / 3'),'massimo 3 strumenti');
-assert.ok(h.includes('2. Aggancio e accoglienza')&&h.includes('Altro: scrivi l’azione'),'le 6 azioni del piano + inserimento manuale');
+assert.ok(h.includes('2. Aggancio e accoglienza')&&h.includes('Altro: scrivi l’azione'),'le azioni del piano + inserimento manuale');
 assert.deepEqual([...ctx.apGuidedPairsFromMeta({kpi:'cr',pairs:[{action:'Aggancio e accoglienza',tool:'A · B'}]})[0].tools],['A','B'],'obiettivi salvati prima: strumenti recuperati');
 
 // --- CHECK: l'azione rossa è sostituita ---
