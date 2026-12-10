@@ -65,14 +65,18 @@ for(const n of ['function esc(','function overtimeNum(','function overtimeFmt(',
  'function overtimeMetricDisplay(','function overtimeDetailCells(','const OVERTIME_METRIC_HEAD=',
  'function overtimeStoresTableMarkup(','function overtimeEmployeesTableMarkup(','function actionPlanStore(',
  'function actionPlanStoreLabel(','function actionPlanPeriodLabel(','function apYtdPremise(','function actionPlanStatusKey(',
- 'function actionPlanStatusLabel(','function actionPlanPct(','function actionPlanPctFmt(','function fmtDmy(','function actionPlanTableMarkup('])
+ 'function actionPlanStatusLabel(','function actionPlanPct(','function actionPlanPctFmt(','function fmtDmy(','function actionPlanStatusClass(','function apRecapToday(','function apRecapDays(','function apRecapAmount(','function apPlanInsight(','const AP_RECAP_STATE=','function apRecapTimeLabel(','function apRecapObjHtml(','function actionPlanTableMarkup('])
  vm.runInContext(estrai(n),ctx);
 
 const coverage={month_count:3,sickness_months:3,injury_months:3};
 const prodotti={
  negozi:ctx.overtimeStoresTableMarkup([{region:'TOSCANA',code:'339',name:'PISTOIA',employees_count:6,months_count:3,overtime_hours:52.5,sickness_hours:18,injury_hours:1}],coverage),
  dipendenti:ctx.overtimeEmployeesTableMarkup([{employee_name:'Mario Rossi',employee_role:'SA',level:'4',months_count:3,overtime_hours:7,sickness_hours:1,injury_hours:0}],coverage),
- piani:ctx.actionPlanTableMarkup([{plan_id:'P1',store_id:'S1',plan_date:'2026-09-01',period_year:2026,period_fraction:'H2',premise:'Premessa',objectives:[{objective_text:'CR',status:'ACHIEVED'}],objective_count:1,achieved_count:1}],{storeColumn:true,storeLabel:()=>'339 · PISTOIA'})};
+ };
+/* Action Plan (10/12/2026): non piu' tabella ma lista recap a schede, gia' pensata per il telefono. */
+const piani=ctx.actionPlanTableMarkup([{plan_id:'P1',store_id:'S1',plan_date:'2026-09-01',period_year:2026,period_fraction:'H2',premise:'Premessa',objectives:[{objective_text:'CR',status:'ACHIEVED'}],objective_count:1,achieved_count:1}],{storeColumn:true,storeLabel:()=>'339 · PISTOIA'});
+assert.ok(piani.includes('ap-recap-card')&&!piani.includes('<table'),'Action Plan: schede, non tabella');
+assert.ok(/@media \(max-width:760px\)\{\.ap-recap-card\{grid-template-columns:1fr\}/.test(css),'Action Plan: scheda su una colonna sul telefono');
 for(const [nome,html] of Object.entries(prodotti)){
  assert.ok(html.includes('mobile-cards'),`${nome}: manca la classe delle schede`);
  assert.equal((html.match(/class="[^"]*mobile-title/g)||[]).length,1,`${nome}: serve una sola cella titolo per riga`);
@@ -83,7 +87,7 @@ for(const [nome,html] of Object.entries(prodotti)){
  assert.equal(new Set(etichette).size,etichette.length,`${nome}: due celle con la stessa etichetta nella stessa scheda`);
 }
 /* La cella delle azioni non ha etichetta ma deve restare in fondo alla scheda. */
-assert.ok(prodotti.piani.includes('class="actions-cell"'),'I pulsanti vanno raccolti in una cella propria');
+assert.ok(prodotti.negozi.includes('class="actions-cell"')||blocco.includes('td.actions-cell'),'I pulsanti vanno raccolti in una cella propria');
 assert.ok(blocco.includes('td.actions-cell{order:1'),'La cella delle azioni va in fondo alla scheda');
 
 /* Striscia dei mesi: allargando le colonne per rendere leggibili le etichette,

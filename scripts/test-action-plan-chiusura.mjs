@@ -86,7 +86,7 @@ assert.equal(ctx.apCloseEsito(6).emoji,'🏆');assert.equal(ctx.apCloseEsito(0).
 const d=ctx.apCloseDelta(24,23.5);assert.ok(Math.abs(d.delta-0.5)<1e-9&&Math.abs(d.pct-2.1276)<1e-3,'delta in unità e in %');
 assert.equal(ctx.apCloseFmtDelta(0.5,'%'),'+0,50 pt');assert.equal(ctx.apCloseFmtDelta(-2,'€'),'−2,00 €');
 assert.ok(ctx.apCanClosePlan({admin_id:'ADM1'})&&!ctx.apCanClosePlan({admin_id:'ADM1',is_draft:true})&&!ctx.apCanClosePlan({admin_id:'ADM2'}),'chiude solo il DM proprietario, non le bozze');
-assert.ok(app.includes('data-action-plan-close="${p.plan_id}">CHIUDI ACTION PLAN</button>')&&app.includes('data-action-plan-esito="${p.plan_id}">ESITO</button>'),'tasti in riga: CHIUDI (DM) ed ESITO (tutti)');
+assert.ok(app.includes('data-action-plan-close="\'+p.plan_id+\'">CHIUDI ACTION PLAN</button>')&&app.includes('data-action-plan-esito="\'+p.plan_id+\'">ESITO</button>'),'tasti nella scheda: CHIUDI (DM) ed ESITO (tutti)');
 assert.ok(guided.includes("window.agendaCloudApi.request('closeActionPlan'")&&api.includes("closeActionPlan:['actionPlan','audit']"),'chiusura salvata e cache aggiornata');
 assert.ok(app.includes('function apApplyClosedReadOnly(plan)'),'piano chiuso in sola lettura');
 // --- 24/11 (2): la pagina scorre, niente barre sovrapposte ---
