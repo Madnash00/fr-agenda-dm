@@ -44,4 +44,8 @@ assert.ok(sum.includes('<strong>50.0%</strong>'),'raggiungimento degli OBJ nei p
 for(const [f,n] of [['all',3],['open',1],['due',1],['closed',1],['alert',1]]){vm.runInContext("actionPlanRecapFilter='"+f+"'",ctx);assert.equal(ctx.actionPlanRecapFilterRows([aperto,scaduto,chiuso]).length,n,'filtro '+f)}
 assert.ok(app.includes("root.querySelectorAll('[data-ap-recap-filter]').forEach(b=>b.onclick=()=>{actionPlanRecapFilter=b.dataset.apRecapFilter;renderActionPlans()});"),'filtri collegati');
 assert.ok(css.includes('.ap-recap-card{display:grid;grid-template-columns:minmax(0,1fr) 230px')&&css.includes('.ap-recap-actions .btn{width:100%'),'tasti impilati nella colonna laterale, mai tagliati');
-console.log('PASS: Action Plan · lista recap a schede con stato, tempi, KPI ed esito, CHECK, alert, riepilogo e filtri');
+/* 10/12/2026 (2): mentre si aggiunge o modifica un obiettivo, tabelle e grafici dei 2 periodi restano in alto. */
+assert.ok(!css.includes('#actionPlanForm #ap-objectives-page.ap-guided-editing>.apy-review-charts{display:none}'),'grafici e tabelle non si nascondono durante AGGIUNGI OBIETTIVO');
+assert.ok(css.includes('#actionPlanForm #ap-objectives-page.ap-guided-editing>.apy-review-charts{position:sticky;top:0'),'restano fissi in alto mentre si scorre la scheda obiettivo');
+assert.ok(guided.includes('NOTE <small>(facoltative)</small>')&&guided.includes('NEXT STEPS <small>(facoltativi)</small>')&&!guided.includes("if(!a.next)return 'Scrivi i NEXT STEPS del prossimo alert.'"),'CHECK: NOTE e NEXT STEPS facoltativi');
+console.log('PASS: Action Plan · lista recap a schede con stato, tempi, KPI ed esito, CHECK, alert, riepilogo e filtri; analisi visibile in AGGIUNGI OBIETTIVO; CHECK con NOTE e NEXT STEPS facoltativi');
