@@ -114,5 +114,7 @@ jobs:
         run: node scripts/test-gestione-profili.mjs
       - name: WOP negozio sul nuovo WOP in sola lettura
         run: node scripts/test-wop-negozio-link.mjs
+      - name: Audit & Export · backup database
+        run: node scripts/test-backup-database.mjs
       - name: Synthetic client cache benchmark
         run: node scripts/benchmark-api-client.mjs
