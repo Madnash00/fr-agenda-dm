@@ -3094,3 +3094,15 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .dup-head span{flex:1;min-width:0}
 #modalRoot label.dup-head{display:flex;flex-direction:row;align-items:center;gap:8px}
 .status.red{background:#fdecea;color:#b3261e}
+/* Audit & Export › Backup database (10/12/2026) */
+#page-audit.active:has(>.dbbackup-card:not(.hidden)){grid-template-rows:minmax(0,1fr) auto 46px}
+#page-audit.active:has(>.dbbackup-card:not(.hidden)):has(#migrationPanel:not(.hidden)){grid-template-rows:minmax(0,1fr) auto minmax(145px,.45fr)}
+#page-audit>.dbbackup-card{overflow:visible}
+.dbbackup-card .section-head .actions{display:flex;flex-wrap:wrap;gap:8px}
+.dbbackup-help{margin:0;padding:0 8px 8px;color:#5b6670;font-size:12px;line-height:1.45}
+#dbBackupStatus:empty{display:none}
+#dbBackupStatus{padding:0 8px 8px;font-size:12px}
+.dbbackup-ok{padding:8px 10px;border-radius:8px;background:#eef8f0;color:#1f5f33}
+.dbbackup-error{padding:8px 10px;border-radius:8px;background:#fdecec;color:#9b1c1c}
+.dbbackup-confirm-sub{margin:0 0 4px;font-size:13px;color:#5b6670}
+.ap-confirm .dbbackup-counts{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;padding:0;margin:0 0 10px;font-size:13px}
