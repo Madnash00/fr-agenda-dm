@@ -53,6 +53,7 @@ execFileSync(process.execPath,['scripts/test-disattiva-per-me.mjs'],{stdio:'inhe
 execFileSync(process.execPath,['scripts/test-negozio-unico.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-action-plan-chiusura.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-gestione-profili.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['scripts/test-wop-negozio-link.mjs'],{stdio:'inherit'});
 const html=read('index.html');
 assert.ok(Buffer.byteLength(html,'utf8')<100000, 'HTML must remain compact; keep application assets external');
 assert.doesNotMatch(html,/<style(?:\s|>)/i,'Application CSS must be in the CSS asset');
