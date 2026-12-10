@@ -37,6 +37,11 @@ const IT_HOLIDAY_SHORT={'Festa della Liberazione':'Liberazione','Festa del Lavor
 function itHolidayShort(name){return IT_HOLIDAY_SHORT[name]||name}
 window.itHolidayName=itHolidayName;
 function isoMonday(year,week){const jan4=new Date(year,0,4);const m=mondayOf(jan4);return addDays(m,(week-1)*7)}
+/* Settimana commerciale Miroglio (richiesta 10/12/2026): W01 e' la settimana
+   (lunedi-domenica) che contiene il 1 gennaio, poi si conta in avanti. L'ultima
+   settimana parziale dell'anno e' la W53, che coincide con la W01 dell'anno dopo
+   (es. W53 2026 = W01 2027 = 28/12/2026-03/01/2027). */
+function commercialWeekInfo(date){const y=date.getFullYear(),start=mondayOf(new Date(y,0,1)),d=new Date(y,date.getMonth(),date.getDate());return {year:y,week:Math.floor(Math.round((d-start)/86400000)/7)+1}}
 function weeksInYear(y){return isoWeekInfo(new Date(y,11,28)).week}
 function fmtDate(s){const d=typeof s==='string'?parseDate(s):s;return d.toLocaleDateString('it-IT',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})}
 function uid(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
@@ -1623,11 +1628,11 @@ function renderHolidayGrid(){
  const host=$('#holidayPlanningGrid');if(!host||!holidayPlanningCache)return;
  const emps=holidayPlanningCache.employees||[],readOnly=!!holidayPlanningCache.read_only,year=holidayPlanningCache.year;
  if(!emps.length){host.innerHTML='<div class="empty">Aggiungi almeno un dipendente per visualizzare il calendario ferie.</div>';return}
- const dates=holidayYearDates(year),months=holidayRuns(dates,d=>`${d.getFullYear()}-${d.getMonth()}`,d=>MONTHS[d.getMonth()]),weeks=holidayRuns(dates,d=>{const w=isoWeekInfo(d);return `${w.year}-${w.week}`},d=>{const w=isoWeekInfo(d);return `W${String(w.week).padStart(2,'0')}`}),today=isoDate(new Date());
+ const dates=holidayYearDates(year),months=holidayRuns(dates,d=>`${d.getFullYear()}-${d.getMonth()}`,d=>MONTHS[d.getMonth()]),weeks=holidayRuns(dates,d=>{const w=commercialWeekInfo(d);return `${w.year}-${w.week}`},d=>{const w=commercialWeekInfo(d);return `W${String(w.week).padStart(2,'0')}`}),today=isoDate(new Date());
  let h=`<table class="holiday-plan-table${weeklyRevenueHasData(holidayPlanningCache.weekly_revenue)?' with-revenue':''}"><thead><tr><th class="holiday-employee-head" rowspan="3">Dipendente</th>`;
  h+=months.map(x=>`<th class="month-head" colspan="${x.span}">${esc(x.label)}</th>`).join('')+'</tr><tr>';
  const rev=holidayPlanningCache.weekly_revenue,hasRev=weeklyRevenueHasData(rev);
- h+=weeks.map(x=>{const w=isoWeekInfo(dates[x.start]),cell=hasRev?weeklyRevenueCell(rev,w.year,w.week,x.span):null;return `<th class="week-head${cell?' has-revenue':''}" colspan="${x.span}"${cell?` title="${esc(cell.title)}"`:''}>${esc(x.label)}${cell?cell.html:''}</th>`}).join('')+'</tr><tr>';
+ h+=weeks.map(x=>{const w=commercialWeekInfo(dates[x.start]),cell=hasRev?weeklyRevenueCell(rev,w.year,w.week,x.span):null;return `<th class="week-head${cell?' has-revenue':''}" colspan="${x.span}"${cell?` title="${esc(cell.title)}"`:''}>${esc(x.label)}${cell?cell.html:''}</th>`}).join('')+'</tr><tr>';
  h+=dates.map(d=>{const ds=isoDate(d),weekend=[0,6].includes(d.getDay()),sun=d.getDay()===0,level=holidayPeriodLevelForDate(ds);return `<th class="day-head ${level==='high'?'holiday-alert-high':level==='full'?'holiday-alert-full':''} ${weekend?'weekend':''} ${sun?'sunday':''} ${ds===today?'today':''}" title="${esc(fmtDate(ds))}${level?' · '+holidayPeriodLabel(level):''}">${DAYS[d.getDay()]}<br><strong>${d.getDate()}</strong></th>`}).join('')+'</tr></thead><tbody>';
  for(const [ri,emp] of emps.entries()){const id=String(emp.employee_id);h+=`<tr><td class="holiday-employee-cell" title="${esc(emp.employee_name)}">${esc(emp.employee_name)}</td>`;for(const [ci,d] of dates.entries()){const ds=isoDate(d),key=`${id}|${ds}`,val=holidayPlanningCache.planMap?.get(key)||0,display=String(val).toUpperCase()==='R'?'R':(holidayPlanCellHours(val)>0?holidayHoursFmt(val):''),weekend=[0,6].includes(d.getDay()),sun=d.getDay()===0,alertLevel=holidayPeriodLevelForDate(ds);h+=`<td class="${weekend?'weekend':''} ${sun?'sunday':''} ${holidayPlanHasValue(val)?'has-hours':''} ${alertLevel==='high'?'holiday-alert-high':alertLevel==='full'?'holiday-alert-full':''}" data-holiday-cell="${key}">${readOnly?(display?`<span class="hours-value">${display}</span>`:''):`<input class="holiday-hours-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${display}" data-holiday-hours data-employee-id="${id}" data-date="${ds}" data-row="${ri}" data-col="${ci}" aria-label="${esc(emp.employee_name)} ${ds}">`}</td>`}h+='</tr>'}
  h+='</tbody></table>';host.innerHTML=h;scrollPlanningToCurrentMonth(host,String(holidayCurrentStoreId()||'')+'|'+year);
@@ -1637,18 +1642,26 @@ function renderHolidayGrid(){
    Il planning dell'anno N si prepara guardando gli anni chiusi: sotto ogni
    settimana compaiono il fatturato AP (anno N-1) e lo scostamento dall'APP
    (anno N-2), in euro e in percentuale. Planning 2027: AP 2026, APP 2025.
-   Le settimane sono quelle commerciali Miroglio, uguali alle ISO del planning. */
+   Le settimane sono quelle commerciali Miroglio (commercialWeekInfo): la W01
+   contiene il 1 gennaio. La W53 di un anno e' la stessa settimana della W01
+   dell'anno dopo: se il file ne riporta una sola, vale per entrambe. */
 function weeklyRevenueHasData(rev){return !!rev&&Object.values(rev.years||{}).some(y=>Object.keys(y?.weeks||{}).length)}
-function weeklyRevenueValue(rev,year,week){const v=rev?.years?.[String(year)]?.weeks?.[String(week)];const n=Number(v);return v===undefined||v===null||v===''||!Number.isFinite(n)?null:n}
+function weeklyRevenueRaw(rev,year,week){const v=rev?.years?.[String(year)]?.weeks?.[String(week)];const n=Number(v);return v===undefined||v===null||v===''||!Number.isFinite(n)?null:n}
+function weeklyRevenueSource(rev,year,week){year=Number(year);week=Number(week);let v=weeklyRevenueRaw(rev,year,week);if(v!==null)return {year,week,value:v};
+ if(week===53&&(v=weeklyRevenueRaw(rev,year+1,1))!==null)return {year:year+1,week:1,value:v};
+ if(week===1&&(v=weeklyRevenueRaw(rev,year-1,53))!==null)return {year:year-1,week:53,value:v};
+ return {year,week,value:null}}
+function weeklyRevenueValue(rev,year,week){return weeklyRevenueSource(rev,year,week).value}
 function weeklyRevenueEuro(v,compact=false){if(compact&&Math.abs(v)>=1000)return (v/1000).toLocaleString('it-IT',{maximumFractionDigits:1})+'k €';return Math.round(v).toLocaleString('it-IT')+' €'}
 function weeklyRevenueDelta(ac,ap){if(ac===null||ap===null)return null;return {eur:ac-ap,pct:ap!==0?(ac-ap)/Math.abs(ap)*100:null}}
 function weeklyRevenueCell(rev,year,week,span){
- const apY=year-1,appY=year-2,ap=weeklyRevenueValue(rev,apY,week),app=weeklyRevenueValue(rev,appY,week);
+ const apY=year-1,appY=year-2,apS=weeklyRevenueSource(rev,apY,week),appS=weeklyRevenueSource(rev,appY,week),ap=apS.value,app=appS.value;
  if(ap===null&&app===null)return null;
- const d=weeklyRevenueDelta(ap,app),partial=Number(rev?.years?.[String(apY)]?.partial_week)===Number(week),compact=span<5,sign=v=>v>0?'+':v<0?'−':'',cls=v=>v>0?'pos':v<0?'neg':'';
+ const same=s=>s.value!==null&&(s.year!==Number(year)-1&&s.year!==Number(year)-2||s.week!==Number(week))?` (= W${String(s.week).padStart(2,'0')} ${s.year})`:'';
+ const d=weeklyRevenueDelta(ap,app),partial=ap!==null&&Number(rev?.years?.[String(apS.year)]?.partial_week)===Number(apS.week),compact=span<5,sign=v=>v>0?'+':v<0?'−':'',cls=v=>v>0?'pos':v<0?'neg':'';
  const pct=d&&d.pct!==null?`${sign(d.pct)}${Math.abs(d.pct).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})}%`:'';
  const eur=d?`${sign(d.eur)}${weeklyRevenueEuro(Math.abs(d.eur),compact)}`:'';
- const title=`W${String(week).padStart(2,'0')} · Fatturato AP ${apY} ${ap===null?'n.d.':weeklyRevenueEuro(ap)} · APP ${appY} ${app===null?'n.d.':weeklyRevenueEuro(app)}${d?` · Delta AP vs APP ${eur}${pct?' ('+pct+')':''}`:''}${partial?` · settimana ${apY} parziale`:''}`;
+ const title=`W${String(week).padStart(2,'0')} · Fatturato AP ${apY} ${ap===null?'n.d.':weeklyRevenueEuro(ap)+same(apS)} · APP ${appY} ${app===null?'n.d.':weeklyRevenueEuro(app)+same(appS)}${d?` · Delta AP vs APP ${eur}${pct?' ('+pct+')':''}`:''}${partial?` · settimana ${apS.year} parziale`:''}`;
  const html=`<span class="week-rev"><span class="week-rev-ac">${ap===null?'AP n.d.':'AP '+weeklyRevenueEuro(ap,compact)}${partial?'<i class="week-rev-partial">parz.</i>':''}</span><span class="week-rev-app">${app===null?'APP n.d.':'APP '+weeklyRevenueEuro(app,compact)}</span><span class="week-rev-delta ${d?cls(d.eur):''}">${d?(compact?(pct||eur):`${eur}${pct?` · ${pct}`:''}`):'Δ n.d.'}</span></span>`;
  return {html,title,ap,app,delta:d,partial};
 }
