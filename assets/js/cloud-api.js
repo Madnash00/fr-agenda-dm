@@ -1,14 +1,24 @@
 
 /* CONFIGURAZIONE: dopo il deploy di Apps Script incolla qui l'URL che termina con /exec */
 const AGENDA_API_ENDPOINT='https://script.google.com/macros/s/AKfycbx5aIQzE7YEwyctRMtTHPMMOxVw3vpIq2YQeayCW8LiFvKQfGf-tT98DvTU5oAJONwt0w/exec';
-const EXPECTED_BACKEND_BUILD='2026-12-10-quadro-ferie-anno-v42';
+const EXPECTED_BACKEND_BUILD='2026-12-11-sessione-persistente-v43';
 const STORE_CALENDAR_POLICY=Object.freeze({id:'STORE_DM_CONTEXT_OWN_SM_WRITE_V6',scope:'DM_FULL',view:'STORE_DM_ONLY_OTHER_STORES_V3',contractVersion:6,editableTrack:'SM',hideOtherStoreStoreAuthored:true,protected:true});
 class AgendaApiError extends Error{constructor(code,message,requestId){super(message||code);this.name='AgendaApiError';this.code=code;this.requestId=requestId||null}}
-const AgendaSession={TOKEN_KEY:'agenda.dm.token',USER_KEY:'agenda.dm.user',_token:'',_user:null,
+/* SESSIONE (richiesta 11/12/2026). Ogni scheda tiene la propria sessione in
+   sessionStorage (due utenti diversi in due schede restano separati); l'ultima
+   sessione aperta e' copiata anche in localStorage, cosi' se il telefono chiude
+   l'app in background (o si apre una nuova scheda) l'utente rientra senza login.
+   La sessione termina con ESCI, con la scadenza per inattivita' decisa dal backend
+   (mobile 30 giorni, desktop 12 ore) o con il cambio password. */
+const agendaClientKind=()=>{try{const n=globalThis.navigator||{},ua=String(n.userAgent||'');if(n.userAgentData&&n.userAgentData.mobile===true)return 'mobile';if(/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua))return 'mobile';if(/Macintosh/.test(ua)&&Number(n.maxTouchPoints)>1)return 'mobile'}catch(_){}return 'desktop'};
+const AgendaSession={TOKEN_KEY:'agenda.dm.token',USER_KEY:'agenda.dm.user',PERSIST_KEY:'agenda.dm.session.v1',_token:'',_user:null,
+ _readPersisted(){try{const raw=localStorage.getItem(this.PERSIST_KEY);if(!raw)return null;const x=JSON.parse(raw);return x&&typeof x.token==='string'&&x.token?x:null}catch(_){return null}},
+ restore(){try{if(sessionStorage.getItem(this.TOKEN_KEY))return false}catch(_){if(this._token)return false}const x=this._readPersisted();if(!x)return false;this._token=x.token;this._user=x.user||null;try{sessionStorage.setItem(this.TOKEN_KEY,this._token);sessionStorage.setItem(this.USER_KEY,JSON.stringify(this._user))}catch(_){}return true},
  getToken(){try{return sessionStorage.getItem(this.TOKEN_KEY)||this._token||''}catch(_){return this._token||''}},
  getUser(){try{const stored=sessionStorage.getItem(this.USER_KEY);return stored?JSON.parse(stored):this._user}catch(_){return this._user}},
- setSession(token,user){this._token=String(token||'');this._user=user||null;try{sessionStorage.setItem(this.TOKEN_KEY,this._token);sessionStorage.setItem(this.USER_KEY,JSON.stringify(this._user))}catch(e){console.warn('Memoria Safari non disponibile: sessione valida fino alla chiusura della pagina.')}},
- clearSession(){this._token='';this._user=null;try{sessionStorage.removeItem(this.TOKEN_KEY);sessionStorage.removeItem(this.USER_KEY)}catch(_){}}};
+ setSession(token,user){this._token=String(token||'');this._user=user||null;try{sessionStorage.setItem(this.TOKEN_KEY,this._token);sessionStorage.setItem(this.USER_KEY,JSON.stringify(this._user))}catch(e){console.warn('Memoria Safari non disponibile: sessione valida fino alla chiusura della pagina.')}try{if(this._token)localStorage.setItem(this.PERSIST_KEY,JSON.stringify({token:this._token,user:this._user,saved_at:Date.now()}))}catch(_){}},
+ clearSession(){const token=this.getToken();this._token='';this._user=null;try{sessionStorage.removeItem(this.TOKEN_KEY);sessionStorage.removeItem(this.USER_KEY)}catch(_){}try{const x=this._readPersisted();if(x&&token&&x.token===token)localStorage.removeItem(this.PERSIST_KEY)}catch(_){}}};
+AgendaSession.restore();
 const AGENDA_READ_CACHE_TTL=Object.freeze({
  getAgendaEvents:45000,getReportData:45000,getHolidayPlanning:60000,getHolidayPlanningAudit:0,getHolidayPeriods:30000,getHolidayReport:90000,getHolidayConsolidated:90000,getHolidayConsolidatedReport:120000,
  getStoreOvertimeCheck:120000,getActionPlans:90000,getActionPlanReport:90000,getAuditBundle:45000,listStores:120000,listUsers:120000,getRegions:120000,
@@ -119,7 +129,7 @@ function createAgendaApi({endpoint,fetchFn=globalThis.fetch,getToken=()=>'',onSe
   }
  }
  function prime(action,data,value,ttlOverride,snapshot){if(value===undefined||value===null)return;/* dati presi prima di un salvataggio dello stesso ambito: non metterli in cache */if(snapshot&&(snapshot.get(domainOf(action))||0)!==generation(domainOf(action)))return;const payload={...(data||{})};delete payload.__silent;delete payload.__force;delete payload.__background;delete payload.__cacheTtl;const ttl=Math.max(1000,Number(ttlOverride)||AGENDA_READ_CACHE_TTL[action]||60000),key=tokenScope()+'|'+stableKey(action,payload)+'|v'+generation(domainOf(action));remember(action,key,value,ttl)}
- return{request,prime,generations:()=>new Map(domainGenerations),clearCache,clearDomain:clearCache,login:(username,password)=>request('login',{username,password}),logout:()=>request('logout',{})}
+ return{request,prime,generations:()=>new Map(domainGenerations),clearCache,clearDomain:clearCache,login:(username,password)=>request('login',{username,password,client:agendaClientKind()}),logout:()=>request('logout',{})}
 }
 const XLSX_CDN_URL='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
 let xlsxLoaderPromise=null;
