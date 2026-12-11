@@ -1574,6 +1574,9 @@ function holidayPeriodPaint(a,b){
  renderHolidayPeriodCalendar();setHolidayPeriodStatus('Modifiche da salvare · premi Salva periodi.');
 }
 function holidayPeriodPointerDay(e){const el=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('[data-period-date]');return el&&$('#holidayPeriodCalendar').contains(el)?el.dataset.periodDate:null}
+/* Festivita' nel calendario Periodo negozi: pop-up con il nome passando con il mouse. */
+function holidayPeriodHideTip(){const tip=$('#holidayPeriodTip');if(tip)tip.classList.add('hidden')}
+function holidayPeriodShowTip(e){if(e.pointerType&&e.pointerType!=='mouse')return;const el=e.target.closest?.('[data-it-holiday]');if(!el||holidayPeriodDragging){holidayPeriodHideTip();return}let tip=$('#holidayPeriodTip');if(!tip){tip=document.createElement('div');tip.id='holidayPeriodTip';tip.className='holiday-period-tip hidden';tip.setAttribute('role','tooltip');document.body.appendChild(tip)}const level=holidayPeriodLevelForDate(el.dataset.periodDate);tip.innerHTML=`<b>${esc(el.dataset.itHoliday)}</b><span>${esc((d=>d.charAt(0).toUpperCase()+d.slice(1))(new Date(el.dataset.periodDate+'T12:00:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})))}${level?' · '+esc(holidayPeriodLabel(level)):''}</span>`;tip.classList.remove('hidden');const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,left=Math.max(6,Math.min(window.innerWidth-w-6,r.left+r.width/2-w/2)),top=r.top-h-8>=6?r.top-h-8:r.bottom+8;tip.style.left=`${Math.round(left)}px`;tip.style.top=`${Math.round(top)}px`}
 function holidayPeriodPointerDown(e){if(!canEditHolidayPeriods()||e.button!==0)return;const el=e.target.closest('[data-period-date]');if(!el)return;e.preventDefault();holidayPeriodDragging={id:e.pointerId,start:el.dataset.periodDate,end:el.dataset.periodDate};holidayPeriodPreview(holidayPeriodDragging.start,holidayPeriodDragging.end)}
 function holidayPeriodPointerMove(e){if(!holidayPeriodDragging||holidayPeriodDragging.id!==e.pointerId)return;const d=holidayPeriodPointerDay(e);if(d&&d!==holidayPeriodDragging.end){holidayPeriodDragging.end=d;holidayPeriodPreview(holidayPeriodDragging.start,d)}}
 function holidayPeriodPointerUp(e){if(!holidayPeriodDragging||holidayPeriodDragging.id!==e.pointerId)return;const d=holidayPeriodPointerDay(e)||holidayPeriodDragging.end,a=holidayPeriodDragging.start;holidayPeriodDragging=null;holidayPeriodClearPreview();holidayPeriodPaint(a,d)}
@@ -1585,7 +1588,7 @@ function renderHolidayPeriodCalendar(){
   const first=new Date(year,index,1),last=new Date(year,index+1,0).getDate(),empty=(first.getDay()+6)%7;
   let cells=weekdays.map(d=>`<span class="holiday-period-weekday">${d}</span>`).join('');
   cells+='<span aria-hidden="true"></span>'.repeat(empty);
-  for(let d=1;d<=last;d++){const date=isoDate(new Date(year,index,d)),level=days[date]||'',weekend=[0,6].includes(new Date(year,index,d).getDay());cells+=`<button type="button" data-period-date="${date}" class="holiday-period-day ${level==='high'?'holiday-alert-high':level==='full'?'holiday-alert-full':''} ${weekend?'weekend':''}" aria-label="${date}${level?' · '+holidayPeriodLabel(level):''}" title="${date}${level?' · '+holidayPeriodLabel(level):''}">${d}</button>`}
+  for(let d=1;d<=last;d++){const date=isoDate(new Date(year,index,d)),level=days[date]||'',weekend=[0,6].includes(new Date(year,index,d).getDay()),festa=itHolidayName(new Date(year,index,d)),label=`${date}${festa?' · '+festa:''}${level?' · '+holidayPeriodLabel(level):''}`;cells+=`<button type="button" data-period-date="${date}" class="holiday-period-day ${level==='high'?'holiday-alert-high':level==='full'?'holiday-alert-full':''} ${weekend?'weekend':''} ${festa?'it-holiday':''}"${festa?` data-it-holiday="${esc(festa)}"`:''} aria-label="${esc(label)}"${festa?'':` title="${esc(label)}"`}>${d}</button>`}
   return `<div class="holiday-period-month"><h3>${esc(month)} ${year}</h3><div class="holiday-period-days">${cells}</div></div>`
  }).join('');
  const vals=Object.values(days),high=vals.filter(v=>v==='high').length,full=vals.filter(v=>v==='full').length;
@@ -1624,6 +1627,7 @@ function wireHolidayPeriodsEditor(){
  $('#holidayPeriodSave').onclick=saveHolidayPeriodsEditor;
  wireWeeklyRevenueImport();
  $$('[data-holiday-period-level]').forEach(b=>b.onclick=()=>holidayPeriodSelectLevel(b.dataset.holidayPeriodLevel));
+ host.addEventListener('pointerover',holidayPeriodShowTip);host.addEventListener('pointerleave',holidayPeriodHideTip);host.addEventListener('pointerdown',holidayPeriodHideTip);window.addEventListener('scroll',holidayPeriodHideTip,true);
  host.addEventListener('pointerdown',holidayPeriodPointerDown);document.addEventListener('pointermove',holidayPeriodPointerMove);document.addEventListener('pointerup',holidayPeriodPointerUp);document.addEventListener('pointercancel',holidayPeriodPointerCancel);
  host.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-period-date]')){e.preventDefault();holidayPeriodPaint(e.target.dataset.periodDate,e.target.dataset.periodDate)}});
 }
