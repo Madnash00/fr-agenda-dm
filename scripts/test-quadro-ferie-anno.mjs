@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const app=readFileSync('assets/js/app.js','utf8'),html=readFileSync('index.html','utf8'),api=readFileSync('assets/js/cloud-api.js','utf8');
-assert.ok(/EXPECTED_BACKEND_BUILD='2026-12-10-quadro-ferie-anno-v42'/.test(api),'frontend allineato al backend V42');
+{const m=api.match(/EXPECTED_BACKEND_BUILD='[^']*-v(\d+)'/);assert.ok(m&&Number(m[1])>=42,'frontend allineato a un backend con il quadro per anno (V42 o successivo)');}
 assert.ok(/request\('createHolidayEmployee',\{year:holidayPlanningYear\(\)/.test(app),'il nuovo dipendente nasce nell anno selezionato');
 assert.ok(/request\('saveHolidayEmployeeOrder',\{year:holidayPlanningYear\(\)/.test(app),'l ordine dei dipendenti e salvato per anno');
 assert.ok(/copyHolidayEmployeesFromPreviousYear:\['holiday','audit'\]/.test(api),'la copia invalida la cache planning');
