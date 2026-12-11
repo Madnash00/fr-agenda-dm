@@ -1017,6 +1017,8 @@ body.agenda-store-profile .nav-btn[data-page="holidayreport"]{display:none!impor
 .holiday-period-weekday{text-align:center;font-size:9px;font-weight:850;color:#626c71;padding:4px 0}
 .holiday-period-day{border:1px solid transparent;border-radius:5px;min-width:0;min-height:31px;background:#f5f6f6;font-size:10px;color:#262d31;font-weight:760;touch-action:none;user-select:none}
 .holiday-period-day.weekend:not(.holiday-alert-high):not(.holiday-alert-full){background:#f4ebeb}
+.holiday-period-day.it-holiday:not(.holiday-alert-high):not(.holiday-alert-full){background:#eaf7ee;color:#1d5c32;border-color:#cfead8}
+.holiday-period-tip{position:fixed;z-index:9999;pointer-events:none;max-width:240px;padding:7px 10px;border-radius:8px;background:#162c42;color:#fff;font-size:11px;line-height:1.35;box-shadow:0 8px 22px rgba(16,40,63,.22);display:flex;flex-direction:column;gap:2px}.holiday-period-tip b{font-size:12px}.holiday-period-tip span{color:#c9d7e3}.holiday-period-tip.hidden{display:none}
 .holiday-period-day.holiday-alert-high{background:#f5dc64!important;color:#40370d!important}
 .holiday-period-day.holiday-alert-full{background:#e98b8b!important;color:#4b1515!important}
 .holiday-period-day.period-preview{outline:2px solid #3b5566;outline-offset:-2px}
