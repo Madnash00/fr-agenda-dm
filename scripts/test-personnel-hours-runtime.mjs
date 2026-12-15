@@ -69,4 +69,11 @@ workbookNames=[{Name:'_xlnm._FilterDatabase',Ref:"'DB YTD'!$A$1:$P$3"}];
 matrix.push(['41980','RAVENNA C.C.ESP','','GIUSTI ELISABETTA',261107,'',7,'','','','','','APERTO','','','Novembre']);
 const conNov=await api.parseWorkbook(file,2026,new Set([1,2,11]));
 assert.deepEqual(conNov.rows.find(r=>r.employee_name==='GIUSTI ELISABETTA').monthly_hours,{1:6,2:4.5,11:7},'Le righe oltre il filtro automatico (novembre) vanno lette');
+
+// Lettura "dense" (quella reale con SheetJS): righe vuote non create, valori nelle celle .v
+{const denseRows=[];denseRows[0]=matrix[0].map(v=>({v}));denseRows[1]=matrix[1].map(v=>v===''?undefined:{v});denseRows[5000]=matrix[matrix.length-1].map(v=>v===''?undefined:{v});
+ const denseSheet=Object.assign(denseRows,{'!ref':'A1:P631411'});const prevRead=sandbox.XLSX.read;sandbox.XLSX.read=(buf,opts)=>{assert.equal(opts.dense,true,'lettura in modalita dense');assert.deepEqual(opts.sheets,['DB YTD']);return {Sheets:{'DB YTD':denseSheet},SheetNames:['DB YTD'],Workbook:{Names:[]}}};
+ const pd=await api.parseWorkbook(file,2026,new Set([1,11]));sandbox.XLSX.read=prevRead;
+ assert.deepEqual(pd.rows.find(r=>r.employee_name==='GIUSTI ELISABETTA').monthly_hours,{1:6,11:7},'modalita dense: righe lette anche dopo righe vuote');
+ assert.ok(/^MAGA;DESC;NOME;MESE;OREL\n41980;RAVENNA C.C.ESP;GIUSTI ELISABETTA;1;6/.test(pd.archiveCsv),'archivio CSV delle ore mensili');}
 console.log('PASS: il modulo ORE LAVORATE si esegue e produce le righe attese');
