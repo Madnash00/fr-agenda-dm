@@ -19,12 +19,13 @@ const matrix=[
  ['41980','RAVENNA C.C.ESP','','TOTALE',260104,'',99,'','','','','','APERTO','','','Gennaio'],
  ['41980','RAVENNA C.C.ESP','','CHIUSA SILVIA',260105,'',8,'','','','','','CHIUSO','','','Gennaio'],
 ];
+let workbookNames=[];
 const el=()=>({addEventListener(){},click(){},querySelectorAll:()=>[],classList:{add(){},remove(){},toggle(){}},files:[],value:'',set innerHTML(v){},set textContent(v){}});
 const sandbox={
  console,assert,Math,Number,String,Object,Array,Boolean,JSON,Date,Set,Map,Error,RegExp,isFinite,isNaN,parseInt,parseFloat,Promise,
  btoa:s=>Buffer.from(s,'binary').toString('base64'),
  document:{querySelector:()=>el(),querySelectorAll:()=>[]},
- XLSX:{read:()=>({Sheets:{'DB YTD':{}},SheetNames:['DB YTD'],Workbook:{Names:[]}}),utils:{sheet_to_json:()=>matrix}},
+ XLSX:{read:()=>({Sheets:{'DB YTD':{'!ref':'A1:P'+matrix.length}},SheetNames:['DB YTD'],Workbook:{Names:workbookNames}}),utils:{decode_range:ref=>{const m=String(ref).match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);const col=c=>c.split('').reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)-1;return {s:{r:Number(m[2])-1,c:col(m[1])},e:{r:Number(m[4])-1,c:col(m[3])}}},sheet_to_json:(sh,opts)=>{const r=opts&&opts.range;const end=!r?matrix.length-1:typeof r==='object'?r.e.r:Number(String(r).match(/(\d+)$/)[1])-1;return matrix.slice(0,end+1)}}},
  ensureXlsx:async()=>{},esc:String,toast(){},showModal(){},renderOvertimeCheck(){},
  overtimeCheckCache:null,currentUser:{role:'ADMIN'},app:{stores:[{name:'RAVENNA',code:'',active:1}]},
  loadOvertimeCheck:async()=>{},
@@ -62,4 +63,10 @@ assert.deepEqual(ridotto.monthsExcluded,[2],'Il mese escluso va segnalato');
 // La codifica del file non deve regredire.
 assert.equal(api.encodeFile(new Uint8Array([72,105])),'SGk=','encodeFile deve restituire base64');
 assert.throws(()=>api.encodeFile({length:18500001}),/18 MB/,'Il limite di dimensione deve restare');
+
+// Filtro automatico del file piu' corto dei dati: i mesi aggiunti in coda devono essere letti lo stesso.
+workbookNames=[{Name:'_xlnm._FilterDatabase',Ref:"'DB YTD'!$A$1:$P$3"}];
+matrix.push(['41980','RAVENNA C.C.ESP','','GIUSTI ELISABETTA',261107,'',7,'','','','','','APERTO','','','Novembre']);
+const conNov=await api.parseWorkbook(file,2026,new Set([1,2,11]));
+assert.deepEqual(conNov.rows.find(r=>r.employee_name==='GIUSTI ELISABETTA').monthly_hours,{1:6,2:4.5,11:7},'Le righe oltre il filtro automatico (novembre) vanno lette');
 console.log('PASS: il modulo ORE LAVORATE si esegue e produce le righe attese');
