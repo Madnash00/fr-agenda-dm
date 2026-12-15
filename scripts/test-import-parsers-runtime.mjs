@@ -15,6 +15,7 @@ const codice=[
  /^function normalizeHolidayImportHeader\(.*$/m.exec(src)[0],
  /^function normalizeOvertimeImportHeader\(.*$/m.exec(src)[0],
  /^function overtimeNum\(.*$/m.exec(src)[0],
+ /^function overtimeMonthParts\(.*$/m.exec(src)[0],
  pezzo('async function parseHolidayConsolidatedWorkbook(','async function importHolidayConsolidatedFile('),
  pezzo('async function parseOvertimeWorkbook(','async function importOvertimeFile('),
 ].join('\n');
@@ -46,6 +47,21 @@ const gen=ot.find(r=>r.store_name==='RAVENNA ESP'&&r.month===1);
 assert.equal(gen.overtime_total_hours,3,'Le ore di gennaio devono essere conservate');
 assert.equal(ot.find(r=>r.store_name==='RAVENNA ESP'&&r.month===2).sickness_hours,2,'Le malattie di febbraio devono essere conservate');
 assert.equal(ot.filter(r=>r.store_name==='RAVENNA ESP').length,2,'Una riga per mese fino al mese dichiarato');
+
+// --- STRAORDINARI SM, tracciato FIORELLA_Std_Forf: solo le STORE MANAGER ---
+matrice=[
+ ['AZIENDA','FILIALE','OUTLET / FULL PRICE / CORNER','BRAND','RM','DM','PUNTO VENDITA','COGNOME E NOME','LIVELLO','RUOLO','MONTANTE AL MESE',
+  'TOT. ORE STRAORDINARIO FERIALE','TOT. IMPORTO STRAORDINARIO FERIALE','TOT. ORE STRAORDINARIO FESTIVO','TOT. IMPORTO STRAORDINARIO FESTIVO','TOTALE ORE STRAORDINARIO','TOTALE IMPORTO STRAORDINARIO','FORFAIT PERCEPITO'],
+ [16,'N01','P-FULL','F-FIORELLA','','RICCOMI LORENZO','RAVENNA','BIANCHI ANNA',3,'STORE MANAGER',new Date(2026,10,1),3.5,40,11.5,150,15,190,1350],
+ [16,'N01','P-FULL','F-FIORELLA','','RICCOMI LORENZO','PISTOIA C.C.','NERI BEA',3,'ASSISTANT STORE MANAGER',new Date(2026,10,1),4,50,0,0,4,50,750],
+ [16,'N01','P-FULL','F-FIORELLA','','RICCOMI LORENZO','PISTOIA C.C.','VERDI CARLA',4,'SALES ADVISOR',new Date(2026,10,1),1,10,0,0,1,10,450],
+];
+const sm=await P.parseOvertimeWorkbook(file);
+assert.equal(sm.length,1,'Dal file forfait si importano solo le STORE MANAGER');
+assert.equal(sm[0].source_kind,'SM_FORFAIT','Le righe sono marcate come straordinario SM');
+assert.equal(sm[0].store_name,'RAVENNA ESP','Anche il file forfait invia il nome dell\'anagrafica');
+assert.deepEqual([sm[0].year,sm[0].month,sm[0].overtime_total_hours,sm[0].overtime_weekday_hours,sm[0].overtime_holiday_hours],[2026,11,15,3.5,11.5],'Mese e ore di straordinario della SM');
+assert.equal(sm.skippedOtherRoles,2,'ASM e SA ignorate');
 
 // --- FERIE CONSOLIDATE ---
 matrice=[

@@ -40,7 +40,9 @@ assert.strictEqual(esteso('RAV',''),'RAV','Un troncone troppo corto non deve agg
 
 // --- i tre import devono usare la stessa regola ---
 assert.ok(app.includes("store_name:agendaResolveStoreName(val(r,'PUNTO VENDITA'))"),'Import ferie deve ricondurre il nome');
-assert.ok(app.includes("store_name:agendaResolveStoreName(store)"),'Import straordinari deve ricondurre il nome');
+// Entrambi i tracciati straordinari (FR_MalStrInf e FIORELLA_Std_Forf) risolvono il nome una volta per negozio.
+{const parser=app.slice(app.indexOf('async function parseOvertimeWorkbook('),app.indexOf('async function importOvertimeFile('));
+ assert.ok((parser.match(/\.set\(raw,agendaResolveStoreName\(raw\)\)/g)||[]).length>=2,'Import straordinari deve ricondurre il nome');}
 assert.ok(app.includes('window.agendaResolveStoreName=agendaResolveStoreName'),'Il risolutore deve essere condiviso');
 assert.ok(readFileSync('assets/js/personnel-hours.js','utf8').includes('window.agendaResolveStoreName(name,code)'),'Import ore lavorate deve usare il risolutore condiviso');
 console.log('PASS: aggancio del negozio coerente fra ferie, straordinari e ore lavorate');
