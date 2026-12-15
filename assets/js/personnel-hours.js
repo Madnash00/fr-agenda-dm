@@ -21,15 +21,27 @@
   await ensureXlsx();
   // DB YTD is the monthly, employee-level source (including months excluded from the report).
   // The VENDITRICE pivot is cumulative and must never be used for a partial-year comparison.
-  const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',sheets:['DB YTD']});
+  /* Lettura veloce (15/12/2026): solo il foglio DB YTD, in modalita' "dense" e senza
+     formati/stili/formule. Le righe vuote in coda al foglio (oltre 480.000 nel file aziendale)
+     non vengono nemmeno create: lettura e analisi passano da ~17 s a ~5 s. */
+  const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',sheets:['DB YTD'],dense:true,cellFormula:false,cellHTML:false,cellText:false,cellStyles:false,cellNF:false,cellDates:false});
   const sheetName=Object.keys(workbook.Sheets||{}).find(k=>norm(k)==='DB YTD');
   if(!sheetName)throw Error('Nel file manca il foglio DB YTD con le ore del singolo mese.');
   const sheet=workbook.Sheets[sheetName];
   /* Si legge tutto il foglio (colonne A:P). Il filtro automatico del file (_FilterDatabase)
      non delimita i dati: le righe di un mese aggiunte in coda restano fuori dal suo intervallo
      (file del 15/12/2026: filtro fino alla riga 127.948, novembre dalla 127.949). */
-  const full=XLSX.utils.decode_range(sheet['!ref']||'A1:P1');
-  const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,blankrows:false,defval:'',range:{s:{r:0,c:0},e:{r:full.e.r,c:Math.min(full.e.c,15)}}});
+  const dense=Array.isArray(sheet)?sheet:(Array.isArray(sheet['!data'])?sheet['!data']:null);
+  let matrix;
+  if(dense){
+   matrix=[];
+   for(let r=0;r<dense.length;r++){const row=dense[r];if(!row)continue;const vals=new Array(16);let any=false;
+    for(let c=0;c<16;c++){const cell=row[c],v=cell&&cell.v!==undefined&&cell.v!==null?cell.v:'';vals[c]=v;if(v!=='')any=true;}
+    if(any)matrix.push(vals);}
+  }else{
+   const full=XLSX.utils.decode_range(sheet['!ref']||'A1:P1');
+   matrix=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,blankrows:false,defval:'',range:{s:{r:0,c:0},e:{r:full.e.r,c:Math.min(full.e.c,15)}}});
+  }
   const headerIndex=matrix.findIndex(row=>['MAGA','DESC','NOME','OREL','MESE','DATA'].every(h=>row.some(v=>norm(v)===h)));
   if(headerIndex<0)throw Error('Colonne MAGA, DESC, NOME, DATA, OREL e Mese mancanti nel foglio DB YTD.');
   const cols=matrix[headerIndex].map(norm);
@@ -63,7 +75,12 @@
   const rows=[...totals.values()].map(r=>({...r,store_name:canonicalStoreName(r.store_name,r.store_code),work_hours:round(r.work_hours),monthly_hours:Object.fromEntries(Object.entries(r.monthly_hours).map(([m,h])=>[m,round(h)]))}));
   if(!rows.length||rows.length>7500)throw Error('Numero dipendenti aggregati non valido (1–7.500): '+rows.length+'.');
   if(rows.some(r=>r.work_hours<0))throw Error('Sono presenti ore lavorate negative dopo la somma mensile.');
-  return {rows,monthsExcluded:[...monthsExcluded].sort((a,b)=>a-b),monthNames};
+  /* Copia di archivio: le ore mensili estratte (CSV, poche centinaia di KB) al posto dei 16 MB
+     del file originale, che rendevano l'invio ad Apps Script lento fino al timeout. */
+  const csvCell=v=>{const t=String(v??'');return /[;"\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+  const csv=['MAGA;DESC;NOME;MESE;OREL'];
+  [...totals.values()].forEach(r=>Object.keys(r.monthly_hours).sort((a,b)=>a-b).forEach(m=>csv.push([r.store_code,r.store_name,r.employee_name,m,round(r.monthly_hours[m])].map(csvCell).join(';'))));
+  return {rows,monthsExcluded:[...monthsExcluded].sort((a,b)=>a-b),monthNames,archiveCsv:csv.join('\n')};
  }
 async function handleImport(file){
   if(!file||currentUser?.role!=='ADMIN')return;
@@ -82,11 +99,10 @@ async function handleImport(file){
    const excluded=parsed.monthsExcluded.map(m=>parsed.monthNames[m-1]).join(', ');
    const message='Importare '+rows.length+' dipendenti? Saranno sommate solo le ore dei mesi che risultano negli STRAORDINARI dello stesso DM e dello stesso negozio, fino a '+parsed.monthNames[latest.month-1]+' '+latest.year+'.'
     +(excluded?'\nMesi presenti nel file ma esclusi dal calcolo: '+excluded+'.':'')
-    +'\nIl file originale verrà conservato su Drive; il precedente YTD sarà sostituito solo per i negozi riconosciuti, distribuiti ai rispettivi DM.';
+    +'\nSu Drive viene archiviato il dettaglio delle ore mensili estratte; il precedente YTD sarà sostituito solo per i negozi riconosciuti, distribuiti ai rispettivi DM.';
    if(!confirm(message))return;
-   if(btn)btn.textContent='Salvo su Google Drive…';
-   const source_base64=encodeFile(new Uint8Array(await file.arrayBuffer()));
-   const result=await window.agendaCloudApi.request('importPersonnelWorkHoursYtd',{year:latest.year,through_month:latest.month,rows,source_filename:file.name,source_base64});
+   if(btn)btn.textContent='Salvo le ore…';
+   const result=await window.agendaCloudApi.request('importPersonnelWorkHoursYtd',{year:latest.year,through_month:latest.month,rows,source_filename:file.name,archive_csv:parsed.archiveCsv,__timeout:300000});
    if(!Number(result?.imported_rows))throw Error('Salvataggio non confermato: nessuna riga importata.');
    await loadOvertimeCheck(true);
    const missing=result.unmatched_stores||[];
