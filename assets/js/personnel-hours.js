@@ -25,10 +25,11 @@
   const sheetName=Object.keys(workbook.Sheets||{}).find(k=>norm(k)==='DB YTD');
   if(!sheetName)throw Error('Nel file manca il foglio DB YTD con le ore del singolo mese.');
   const sheet=workbook.Sheets[sheetName];
-  const names=workbook.Workbook?.Names||[];
-  const defined=names.find(x=>/FILTERDATABASE/i.test(String(x.Name||x.name||''))&&/DB YTD/i.test(String(x.Ref||x.ref||'')));
-  const definedEnd=String(defined?.Ref||defined?.ref||'').match(/\$?P\$?(\d+)/i);
-  const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,blankrows:false,defval:'',...(definedEnd?{range:'A1:P'+definedEnd[1]}:{})});
+  /* Si legge tutto il foglio (colonne A:P). Il filtro automatico del file (_FilterDatabase)
+     non delimita i dati: le righe di un mese aggiunte in coda restano fuori dal suo intervallo
+     (file del 15/12/2026: filtro fino alla riga 127.948, novembre dalla 127.949). */
+  const full=XLSX.utils.decode_range(sheet['!ref']||'A1:P1');
+  const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,blankrows:false,defval:'',range:{s:{r:0,c:0},e:{r:full.e.r,c:Math.min(full.e.c,15)}}});
   const headerIndex=matrix.findIndex(row=>['MAGA','DESC','NOME','OREL','MESE','DATA'].every(h=>row.some(v=>norm(v)===h)));
   if(headerIndex<0)throw Error('Colonne MAGA, DESC, NOME, DATA, OREL e Mese mancanti nel foglio DB YTD.');
   const cols=matrix[headerIndex].map(norm);
