@@ -2125,7 +2125,7 @@ async function parseOvertimeWorkbook(file){
     const abbr=monthCodes[month-1],ot=overtimeNum(val(r,`STR ${abbr}`)),sick=overtimeNum(val(r,`MAL ${abbr}`)),inj=overtimeNum(val(r,`INF ${abbr}`));
     const key=`${store.toLocaleUpperCase('it-IT')}|${emp.toLocaleUpperCase('it-IT')}|${year}-${String(month).padStart(2,'0')}`;
     let out=grouped.get(key);
-    if(!out){out={brand,store_name:store,employee_name:emp,employee_role:role,level:'',year,month,month_date:`${year}-${String(month).padStart(2,'0')}-01`,overtime_weekday_hours:0,overtime_holiday_hours:0,overtime_total_hours:0,sickness_hours:0,injury_hours:0,overtime_total_amount:0,forfait_amount:0,difference_amount:0,difference_pct:0,has_sickness_source:true,has_injury_source:true};grouped.set(key,out)}
+    if(!out){out={brand,store_name:store,dm_name:String(val(r,'DM')||'').trim(),employee_name:emp,employee_role:role,level:'',year,month,month_date:`${year}-${String(month).padStart(2,'0')}-01`,overtime_weekday_hours:0,overtime_holiday_hours:0,overtime_total_hours:0,sickness_hours:0,injury_hours:0,overtime_total_amount:0,forfait_amount:0,difference_amount:0,difference_pct:0,has_sickness_source:true,has_injury_source:true};grouped.set(key,out)}
     out.overtime_total_hours=Math.round((out.overtime_total_hours+ot)*100)/100;
     out.overtime_weekday_hours=out.overtime_total_hours;
     out.sickness_hours=Math.round((out.sickness_hours+sick)*100)/100;
@@ -2152,7 +2152,7 @@ async function parseOvertimeWorkbook(file){
   if(!isSm(val(r,'RUOLO'))){otherRoles++;continue}
   const period=overtimeMonthParts(val(r,'MONTANTE AL MESE'));if(!period)continue;
   const weekday=otWeek>=0?overtimeNum(r[otWeek]):0,holiday=otHoliday>=0?overtimeNum(r[otHoliday]):0,total=otTotal>=0?overtimeNum(r[otTotal]):overtimeNum(weekday+holiday);
-  rows.push({source_kind:'SM_FORFAIT',brand:val(r,'BRAND'),store_name:storeName(store),employee_name:emp,employee_role:'STORE MANAGER',level:val(r,'LIVELLO'),year:period.year,month:period.month,month_date:period.month_date,overtime_weekday_hours:weekday,overtime_holiday_hours:holiday,overtime_total_hours:total,overtime_total_amount:overtimeNum(val(r,'TOTALE IMPORTO STRAORDINARIO')),forfait_amount:overtimeNum(val(r,'FORFAIT PERCEPITO'))});
+  rows.push({source_kind:'SM_FORFAIT',brand:val(r,'BRAND'),store_name:storeName(store),dm_name:String(val(r,'DM')||'').trim(),employee_name:emp,employee_role:'STORE MANAGER',level:val(r,'LIVELLO'),year:period.year,month:period.month,month_date:period.month_date,overtime_weekday_hours:weekday,overtime_holiday_hours:holiday,overtime_total_hours:total,overtime_total_amount:overtimeNum(val(r,'TOTALE IMPORTO STRAORDINARIO')),forfait_amount:overtimeNum(val(r,'FORFAIT PERCEPITO'))});
  }
  if(!rows.length)throw new Error('Il file FIORELLA_Std_Forf non contiene righe di STORE MANAGER.');
  rows.skippedOtherRoles=otherRoles;
