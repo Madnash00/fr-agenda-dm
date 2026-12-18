@@ -40,6 +40,7 @@ matrice=[
  [2026,2,'FR','PISTOIA C.C.','','RICCOMI LORENZO','2','ROSSI MARIA','SA','',1,0,0,0,0,0],
 ];
 const ot=await P.parseOvertimeWorkbook(file);
+assert.ok(ot.every(r=>typeof r.dm_name==='string')&&ot.some(r=>r.dm_name),'FR_MalStrInf invia il DM di ogni riga');
 const nomiOt=[...new Set(ot.map(r=>r.store_name))].sort();
 assert.deepEqual(nomiOt,['PISTOIA C.C.','RAVENNA ESP'],
  'Il tracciato FR_MalStrInf deve inviare il nome dell\'anagrafica, non quello grezzo del file');
@@ -57,6 +58,7 @@ matrice=[
  [16,'N01','P-FULL','F-FIORELLA','','RICCOMI LORENZO','PISTOIA C.C.','VERDI CARLA',4,'SALES ADVISOR',new Date(2026,10,1),1,10,0,0,1,10,450],
 ];
 const sm=await P.parseOvertimeWorkbook(file);
+assert.equal(sm[0].dm_name,'RICCOMI LORENZO','Il file forfait invia il DM: serve al backend per riconoscere i negozi degli altri DM');
 assert.equal(sm.length,1,'Dal file forfait si importano solo le STORE MANAGER');
 assert.equal(sm[0].source_kind,'SM_FORFAIT','Le righe sono marcate come straordinario SM');
 assert.equal(sm[0].store_name,'RAVENNA ESP','Anche il file forfait invia il nome dell\'anagrafica');
