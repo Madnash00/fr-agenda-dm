@@ -50,6 +50,7 @@ execFileSync(process.execPath,['scripts/test-action-plan-esito.mjs'],{stdio:'inh
 execFileSync(process.execPath,['scripts/test-negozio-teamsystem.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-smartworking.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-info-varie-sede-riunione.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['scripts/test-velocita.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-disattiva-per-me.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-negozio-unico.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-action-plan-chiusura.mjs'],{stdio:'inherit'});
@@ -124,7 +125,7 @@ assert.ok(app.includes("dayMeta={ds,isWeekend,isSunday,isToday}") && app.include
 assert.ok(app.includes("const flag=e.target.closest?.('[data-info-flag]')") && !app.includes("$('[data-info-flag]').forEach"),'Calendar flags use click delegation');
 assert.ok(app.includes('ensureMobileAgendaClickDelegation()') && !app.includes("$('[data-mobile-cell]').forEach"),'Store mobile agenda uses click delegation');
 for(const k of ['reportRequestSequence','overtimeCheckRequestSequence','rmCalendarRequestSequence','holidayConsolidatedRequestSequence'])assert.ok(app.includes(k),'Latest request guard missing: '+k);
-assert.ok(api.includes("if(keys.length<=48)return"),'Avoid parsing persistent cache entries when pruning is not required');
+assert.ok(api.includes("if(keys.length<=max)return")&&api.includes("const prunePersistent=(max=48)"),'Avoid parsing persistent cache entries when pruning is not required');
 assert.ok(app.includes("if(ev?.event_type==='STORE_VISIT'&&(!storeVisitsVisibilityReady||!storeVisitsVisibleToStores))"),'STORE SV must fail closed before verified visibility');
 const storeContractSource=app.slice(app.indexOf('function setStoreCalendarContract('),app.indexOf('function storeCalendarReady()'));assert.ok(storeContractSource.indexOf("if(dir.some(st=>!scopeAdmins.has(String(st.admin_id||''))))")>=0&&storeContractSource.indexOf('storeVisitsVisibleToStores=cal.store_visits_visible_to_stores;')>storeContractSource.indexOf("if(dir.some(st=>!scopeAdmins.has(String(st.admin_id||''))))"),'STORE privacy must be applied only after DM ownership and store scope checks');
 // Store-only holiday and overtime UX regression locks.

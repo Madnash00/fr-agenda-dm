@@ -1,7 +1,7 @@
 
 /* CONFIGURAZIONE: dopo il deploy di Apps Script incolla qui l'URL che termina con /exec */
 const AGENDA_API_ENDPOINT='https://script.google.com/macros/s/AKfycbx5aIQzE7YEwyctRMtTHPMMOxVw3vpIq2YQeayCW8LiFvKQfGf-tT98DvTU5oAJONwt0w/exec';
-const EXPECTED_BACKEND_BUILD='2026-12-18-info-varie-v49';
+const EXPECTED_BACKEND_BUILD='2026-12-18-velocita-v50';
 const STORE_CALENDAR_POLICY=Object.freeze({id:'STORE_DM_CONTEXT_OWN_SM_WRITE_V6',scope:'DM_FULL',view:'STORE_DM_ONLY_OTHER_STORES_V3',contractVersion:6,editableTrack:'SM',hideOtherStoreStoreAuthored:true,protected:true});
 class AgendaApiError extends Error{constructor(code,message,requestId){super(message||code);this.name='AgendaApiError';this.code=code;this.requestId=requestId||null}}
 /* SESSIONE (richiesta 11/12/2026). Ogni scheda tiene la propria sessione in
@@ -22,9 +22,10 @@ AgendaSession.restore();
 const AGENDA_READ_CACHE_TTL=Object.freeze({
  getAgendaEvents:45000,getReportData:45000,getHolidayPlanning:60000,getHolidayPlanningAudit:0,getHolidayPeriods:30000,getHolidayReport:90000,getHolidayConsolidated:90000,getHolidayConsolidatedReport:120000,
  getStoreOvertimeCheck:120000,getActionPlans:90000,getActionPlanReport:90000,getAuditBundle:45000,listStores:120000,listUsers:120000,getRegions:120000,
- getCalendar:30000,getStoreCalendarContext:0,getStoreMenuConfig:120000,getProfileMenuConfig:120000,getProfileDirectory:120000,getRMCalendar:45000,getRMHolidayPlanning:60000,getRMHolidayReport:90000,getRMHolidayConsolidated:90000,getRMHolidayConsolidatedReport:120000,getRMOvertime:120000,getRMActionPlans:90000,getRMActionPlanReport:90000,getRMMulti:90000,getAccountLinks:30000
+ getCalendar:30000,getStoreCalendarContext:0,getStoreMenuConfig:120000,getProfileMenuConfig:120000,getProfileDirectory:120000,getRMCalendar:45000,getDmHolidayPlanning:60000,getRMHolidayPlanning:60000,getRMHolidayReport:90000,getRMHolidayConsolidated:90000,getRMHolidayConsolidatedReport:120000,getRMOvertime:120000,getRMActionPlans:90000,getRMActionPlanReport:90000,getRMMulti:90000,getAccountLinks:30000
 });
 const AGENDA_CACHE_STALE_FACTOR=6;
+const AGENDA_LONG_STALE_MS=12*3600000,AGENDA_LONG_STALE_ACTIONS=new Set(['getAgendaEvents','getReportData','getHolidayConsolidated','getHolidayReport','getHolidayConsolidatedReport','getStoreOvertimeCheck','getActionPlanReport','getRMCalendar']);
 const AGENDA_NETWORK_ERROR_TEXT=(typeof navigator!=='undefined'&&/iPhone|iPad|iPod/i.test(navigator.userAgent||''))?'Connessione al servizio non riuscita. Su iPhone apri l’app con Safari, verifica la connessione e riprova.':'Connessione al servizio non riuscita. Verifica la connessione e riprova.';
 /* Tempi massimi per richiesta (Apps Script a freddo puo' impiegare 30-40 s). */
 const AGENDA_READ_TIMEOUT_MS=45000,AGENDA_LOGIN_TIMEOUT_MS=45000,AGENDA_WRITE_TIMEOUT_MS=90000;
@@ -32,33 +33,40 @@ const AGENDA_CACHE_DOMAIN_BY_READ=Object.freeze({
  getCalendar:'calendar',getStoreCalendarContext:'calendar',getAgendaEvents:'calendar',getReportData:'calendar',
  getHolidayPlanning:'holiday',getHolidayPlanningAudit:'audit',getHolidayPeriods:'holidayPeriods',getHolidayReport:'holiday',getHolidayConsolidated:'holidayConsolidated',getHolidayConsolidatedReport:'holidayConsolidated',
  getStoreOvertimeCheck:'overtime',getActionPlans:'actionPlan',getActionPlanReport:'actionPlan',
- getAuditLog:'audit',getExportLog:'audit',getAuditBundle:'audit',listStores:'directory',listUsers:'directory',getRegions:'directory',getStoreMenuConfig:'directory',getProfileDirectory:'directory',getRMCalendar:'calendar',getRMHolidayPlanning:'holiday',getRMHolidayReport:'holiday',getRMHolidayConsolidated:'holidayConsolidated',getRMHolidayConsolidatedReport:'holidayConsolidated',getRMOvertime:'overtime',getRMActionPlans:'actionPlan',getRMActionPlanReport:'actionPlan',getBootstrap:'directory',getAccountLinks:'directory'
+ getAuditLog:'audit',getExportLog:'audit',getAuditBundle:'audit',listStores:'directory',listUsers:'directory',getRegions:'directory',getStoreMenuConfig:'directory',getProfileDirectory:'directory',getRMCalendar:'calendar',getDmHolidayPlanning:'calendar',getRMHolidayPlanning:'holiday',getRMHolidayReport:'holiday',getRMHolidayConsolidated:'holidayConsolidated',getRMHolidayConsolidatedReport:'holidayConsolidated',getRMOvertime:'overtime',getRMActionPlans:'actionPlan',getRMActionPlanReport:'actionPlan',getBootstrap:'directory',getAccountLinks:'directory'
 });
 const AGENDA_CACHE_INVALIDATION_BY_WRITE=Object.freeze({
  createEvent:['calendar','audit'],updateEvent:['calendar','audit'],deleteEvent:['calendar','audit'],setStoreVisitVisibility:['calendar','audit'],
- saveDmHolidayPlan:['calendar','audit'],addCompanyClosure:['calendar','audit'],removeCompanyClosure:['calendar','audit'],saveDmHolidayQuadro:['audit'],
+ saveDmHolidayPlan:['calendar','audit'],addCompanyClosure:['calendar','audit'],removeCompanyClosure:['calendar','audit'],saveDmHolidayQuadro:['calendar','audit'],
  saveHolidayPeriods:['holidayPeriods','audit'],importStoreWeeklyRevenue:['holiday','audit'],createHolidayEmployee:['holiday','audit'],copyHolidayEmployeesFromPreviousYear:['holiday','audit'],updateHolidayEmployee:['holiday','audit'],saveHolidayEmployeeOrder:['holiday','audit'],deleteHolidayEmployee:['holiday','audit'],saveHolidayPlanBatch:['holiday','audit'],
  importHolidayConsolidated:['holidayConsolidated','audit'],importStoreOvertimeCheck:['overtime','audit'],importStoreManagerOvertime:['overtime','audit'],importPersonnelWorkHoursYtd:['overtime','audit'],saveActionPlan:['actionPlan','audit'],closeActionPlan:['actionPlan','audit'],saveActionPlanEsito:['actionPlan','audit'],deleteActionPlan:['actionPlan','audit'],recordExport:['audit'],
  createAdmin:['directory','audit'],saveStoreMenuConfig:['directory','audit'],saveProfileMenuConfig:['directory','audit'],saveAccountLinks:['directory','audit'],setProfileAdminFlag:['directory','audit'],createStore:['directory','calendar','holiday','holidayConsolidated','overtime','actionPlan','audit'],updateStore:['directory','calendar','holiday','holidayConsolidated','overtime','actionPlan','audit'],hideStoreForMe:['directory','calendar','holiday','holidayConsolidated','overtime','actionPlan','audit'],unhideStoreForMe:['directory','calendar','holiday','holidayConsolidated','overtime','actionPlan','audit'],mergeDuplicateStores:['directory','calendar','holiday','holidayConsolidated','overtime','actionPlan','audit'],deactivateStore:['directory','calendar','holiday','holidayConsolidated','overtime','actionPlan','audit'],resetStorePassword:['directory','audit'],updateRegion:['directory','calendar','holiday','holidayConsolidated','overtime','actionPlan','audit'],commitStoreImport:['directory','calendar','holiday','holidayConsolidated','overtime','actionPlan','audit']
 });
 const AGENDA_SOFT_BUSY_ACTIONS=new Set(['getCalendar','getStoreCalendarContext','getAgendaEvents','getReportData','getHolidayPlanning','getHolidayPlanningAudit','getHolidayPeriods','getHolidayReport','getHolidayConsolidated','getHolidayConsolidatedReport','getStoreOvertimeCheck','getActionPlans','getActionPlanReport','getAuditBundle','listStores','listUsers','getRegions','getProfileDirectory','getRMCalendar','getRMHolidayPlanning','getRMHolidayReport','getRMHolidayConsolidated','getRMHolidayConsolidatedReport','getRMOvertime','getRMActionPlans','getRMActionPlanReport','createEvent','updateEvent','deleteEvent','saveHolidayPlanBatch','saveActionPlan']);
 function createAgendaApi({endpoint,fetchFn=globalThis.fetch,getToken=()=>'',onSessionExpired=()=>{}}={}){
- const responseCache=new Map(),inflight=new Map(),inflightControllers=new Set(),domainGenerations=new Map(),pendingWrites=new Map(),scheduledRefreshes=new Set(),PERSIST_PREFIX='agenda.dm.fastcache.r28.';let requestEpoch=0;
+ const responseCache=new Map(),inflight=new Map(),inflightControllers=new Set(),domainGenerations=new Map(),pendingWrites=new Map(),scheduledRefreshes=new Set(),PERSIST_PREFIX='agenda.dm.fastcache.r29.';let requestEpoch=0;
+ /* VELOCITA' 18/12/2026: la copia delle letture resta anche dopo la chiusura
+    dell'app (localStorage, legata al token: ESCI o sessione scaduta la cancellano).
+    Le sezioni di consultazione si mostrano subito dalla copia anche se vecchia di
+    qualche ora e si aggiornano da sole quando arrivano i dati nuovi. */
+ const store=(()=>{try{const k='agenda.dm.probe';localStorage.setItem(k,'1');localStorage.removeItem(k);return localStorage}catch(_){try{return sessionStorage}catch(__){return null}}})();
+ /* All'avvio: via le copie di altre sessioni (es. utente precedente sullo stesso PC) e quelle scadute. */
+ const sweepPersistent=()=>{if(!store)return;try{const mine=PERSIST_PREFIX+tokenScope()+'.',now=Date.now(),drop=[];for(let i=0;i<store.length;i++){const k=store.key(i);if(!k||!k.startsWith('agenda.dm.fastcache.'))continue;if(!k.startsWith(mine)){drop.push(k);continue}try{const x=JSON.parse(store.getItem(k)||'null');if(!x||Number(x.staleUntil||0)<=now)drop.push(k)}catch(_){drop.push(k)}}drop.forEach(k=>store.removeItem(k))}catch(_){}};
  const generation=domain=>domainGenerations.get(domain)||0;
  const bumpGeneration=domain=>domainGenerations.set(domain,generation(domain)+1);
  const trackWrite=(domain,promise)=>{let group=pendingWrites.get(domain);if(!group){group=new Set();pendingWrites.set(domain,group)}group.add(promise)};
- const readActions=new Set(['health','getSession','getBootstrap','getPrefetchBundle','getCalendar','getStoreCalendarContext','getAgendaEvents','getReportData','getAuditLog','getExportLog','getAuditBundle','getHolidayPlanning','getHolidayPlanningAudit','getHolidayPeriods','getHolidayReport','getHolidayConsolidated','getHolidayConsolidatedReport','getStoreOvertimeCheck','getActionPlans','getActionPlanReport','listStores','listUsers','getRegions','getStoreMenuConfig','getProfileMenuConfig','getProfileDirectory','getRMCalendar','getRMHolidayPlanning','getRMHolidayReport','getRMHolidayConsolidated','getRMHolidayConsolidatedReport','getRMOvertime','getRMActionPlans','getRMActionPlanReport','getRMMulti','getAccountLinks']);
+ const readActions=new Set(['health','getSession','getBootstrap','getPrefetchBundle','getCalendar','getStoreCalendarContext','getAgendaEvents','getReportData','getAuditLog','getExportLog','getAuditBundle','getHolidayPlanning','getHolidayPlanningAudit','getHolidayPeriods','getHolidayReport','getHolidayConsolidated','getHolidayConsolidatedReport','getStoreOvertimeCheck','getActionPlans','getActionPlanReport','listStores','listUsers','getRegions','getStoreMenuConfig','getProfileMenuConfig','getProfileDirectory','getRMCalendar','getDmHolidayPlanning','getRMHolidayPlanning','getRMHolidayReport','getRMHolidayConsolidated','getRMHolidayConsolidatedReport','getRMOvertime','getRMActionPlans','getRMActionPlanReport','getRMMulti','getAccountLinks']);
  const stableValue=value=>Array.isArray(value)?value.map(stableValue):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,stableValue(value[k])])):value;
  const stableKey=(action,payload)=>action+'|'+JSON.stringify(stableValue(payload));
  const smallHash=str=>{let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)};
  const tokenScope=()=>smallHash(String(getToken()||'guest'));
  const persistentKey=key=>PERSIST_PREFIX+tokenScope()+'.'+smallHash(key);
  const domainOf=action=>AGENDA_CACHE_DOMAIN_BY_READ[action]||'misc';
- const readPersistent=key=>{try{const raw=sessionStorage.getItem(persistentKey(key));if(!raw)return null;const x=JSON.parse(raw);if(!x||Number(x.staleUntil||x.expires||0)<=Date.now()){sessionStorage.removeItem(persistentKey(key));return null}return x}catch(_){return null}};
- const prunePersistent=()=>{try{const prefix=PERSIST_PREFIX+tokenScope()+'.',keys=[];for(let i=0;i<sessionStorage.length;i++){const k=sessionStorage.key(i);if(k&&k.startsWith(prefix))keys.push(k)}if(keys.length<=48)return;const items=keys.map(k=>{try{const x=JSON.parse(sessionStorage.getItem(k)||'null');return [k,Number(x?.storedAt)||0]}catch(_){return [k,0]}});items.sort((a,b)=>b[1]-a[1]);items.slice(48).forEach(([k])=>sessionStorage.removeItem(k))}catch(_){}};
- const writePersistent=(key,action,value,freshUntil,staleUntil)=>{try{const raw=JSON.stringify({value,freshUntil,staleUntil,domain:domainOf(action),storedAt:Date.now()});if(raw.length>850000)return;sessionStorage.setItem(persistentKey(key),raw);prunePersistent()}catch(_){}};
- const clearPersistent=domain=>{try{const prefix=PERSIST_PREFIX+tokenScope()+'.',keys=[];for(let i=0;i<sessionStorage.length;i++){const k=sessionStorage.key(i);if(!k||!k.startsWith(prefix))continue;if(!domain){keys.push(k);continue}try{const x=JSON.parse(sessionStorage.getItem(k)||'null');if(x?.domain===domain)keys.push(k)}catch(_){keys.push(k)}}keys.forEach(k=>sessionStorage.removeItem(k))}catch(_){}};
- const clearAllPersistent=()=>{try{const keys=[];for(let i=0;i<sessionStorage.length;i++){const k=sessionStorage.key(i);if(k?.startsWith(PERSIST_PREFIX))keys.push(k)}keys.forEach(k=>sessionStorage.removeItem(k))}catch(_){}};
+ const readPersistent=key=>{if(!store)return null;try{const raw=store.getItem(persistentKey(key));if(!raw)return null;const x=JSON.parse(raw);if(!x||Number(x.staleUntil||x.expires||0)<=Date.now()){store.removeItem(persistentKey(key));return null}return x}catch(_){return null}};
+ const prunePersistent=(max=48)=>{if(!store)return;try{const prefix=PERSIST_PREFIX+tokenScope()+'.',keys=[];for(let i=0;i<store.length;i++){const k=store.key(i);if(k&&k.startsWith(prefix))keys.push(k)}if(keys.length<=max)return;const items=keys.map(k=>{try{const x=JSON.parse(store.getItem(k)||'null');return [k,Number(x?.storedAt)||0]}catch(_){return [k,0]}});items.sort((a,b)=>b[1]-a[1]);items.slice(max).forEach(([k])=>store.removeItem(k))}catch(_){}};
+ const writePersistent=(key,action,value,freshUntil,staleUntil)=>{if(!store)return;const raw=JSON.stringify({value,freshUntil,staleUntil,domain:domainOf(action),storedAt:Date.now()});if(raw.length>1200000)return;try{store.setItem(persistentKey(key),raw);prunePersistent()}catch(_){try{prunePersistent(12);store.setItem(persistentKey(key),raw)}catch(__){}}};
+ const clearPersistent=domain=>{if(!store)return;try{const prefix=PERSIST_PREFIX+tokenScope()+'.',keys=[];for(let i=0;i<store.length;i++){const k=store.key(i);if(!k||!k.startsWith(prefix))continue;if(!domain){keys.push(k);continue}try{const x=JSON.parse(store.getItem(k)||'null');if(x?.domain===domain)keys.push(k)}catch(_){keys.push(k)}}keys.forEach(k=>store.removeItem(k))}catch(_){}};
+ const clearAllPersistent=()=>{if(!store)return;try{const keys=[];for(let i=0;i<store.length;i++){const k=store.key(i);if(k?.startsWith(PERSIST_PREFIX))keys.push(k)}keys.forEach(k=>store.removeItem(k))}catch(_){}};
  const clearCache=domain=>{if(!domain){requestEpoch++;inflightControllers.forEach(c=>c.abort());inflightControllers.clear();inflight.clear();scheduledRefreshes.clear();pendingWrites.clear();responseCache.clear();domainGenerations.clear();clearAllPersistent();return}bumpGeneration(domain);for(const [k,v] of responseCache)if(v?.domain===domain)responseCache.delete(k);clearPersistent(domain)};
  const invalidateForWrite=action=>(AGENDA_CACHE_INVALIDATION_BY_WRITE[action]||[]).forEach(clearCache);
  const refreshStale=(key,action,data)=>{
@@ -71,7 +79,7 @@ function createAgendaApi({endpoint,fetchFn=globalThis.fetch,getToken=()=>'',onSe
    request(action,{...data,__silent:true,__force:true,__background:true}).catch(()=>{});
   },0)
  };
- const remember=(action,key,value,ttl)=>{const freshUntil=Date.now()+ttl,staleUntil=freshUntil+Math.max(30000,ttl*(AGENDA_CACHE_STALE_FACTOR-1)),entry={value,freshUntil,staleUntil,domain:domainOf(action)};responseCache.set(key,entry);writePersistent(key,action,value,freshUntil,staleUntil);return value};
+ const remember=(action,key,value,ttl)=>{const freshUntil=Date.now()+ttl,staleUntil=freshUntil+(AGENDA_LONG_STALE_ACTIONS.has(action)?AGENDA_LONG_STALE_MS:Math.max(30000,ttl*(AGENDA_CACHE_STALE_FACTOR-1))),entry={value,freshUntil,staleUntil,domain:domainOf(action)};responseCache.set(key,entry);writePersistent(key,action,value,freshUntil,staleUntil);return value};
  async function request(action,data={}){
   if(!endpoint||endpoint.includes('INCOLLA_URL_'))throw new AgendaApiError('API_UNAVAILABLE','Configura AGENDA_API_ENDPOINT nell\'index.html.');
   const silent=!!data.__silent,force=!!data.__force,background=!!data.__background,explicitTtl=Number(data.__cacheTtl),payload={...data},sessionToken=String(getToken()||''),startedEpoch=requestEpoch;
@@ -117,7 +125,7 @@ function createAgendaApi({endpoint,fetchFn=globalThis.fetch,getToken=()=>'',onSe
      if(Number(data.__staleRetry||0)<2)return request(action,{...data,__force:true,__silent:true,__staleRetry:Number(data.__staleRetry||0)+1});
      throw new AgendaApiError('STALE_READ','I dati sono cambiati durante il caricamento. Aggiorna la sezione.');
     }
-    if(isRead&&ttl>0)remember(action,key,body.data,ttl);
+    if(isRead&&ttl>0){const prev=background?responseCache.get(key):null;remember(action,key,body.data,ttl);if(prev&&typeof window!=='undefined'){let changed=true;try{changed=JSON.stringify(prev.value)!==JSON.stringify(body.data)}catch(_){}if(changed)try{window.dispatchEvent(new CustomEvent('agenda-data-refreshed',{detail:{action,payload}}))}catch(_){}}}
     if(!isRead&&action!=='login')invalidateForWrite(action);
     return body.data;
    }finally{if(emitBusy&&typeof window!=='undefined')window.dispatchEvent(new CustomEvent('agenda-busy-end',{detail:{action}}));if(emitPageLoad&&typeof window!=='undefined')window.dispatchEvent(new CustomEvent('agenda-page-loading-end',{detail:{action}}))}
@@ -129,7 +137,8 @@ function createAgendaApi({endpoint,fetchFn=globalThis.fetch,getToken=()=>'',onSe
   }
  }
  function prime(action,data,value,ttlOverride,snapshot){if(value===undefined||value===null)return;/* dati presi prima di un salvataggio dello stesso ambito: non metterli in cache */if(snapshot&&(snapshot.get(domainOf(action))||0)!==generation(domainOf(action)))return;const payload={...(data||{})};delete payload.__silent;delete payload.__force;delete payload.__background;delete payload.__cacheTtl;const ttl=Math.max(1000,Number(ttlOverride)||AGENDA_READ_CACHE_TTL[action]||60000),key=tokenScope()+'|'+stableKey(action,payload)+'|v'+generation(domainOf(action));remember(action,key,value,ttl)}
- return{request,prime,generations:()=>new Map(domainGenerations),clearCache,clearDomain:clearCache,login:(username,password)=>request('login',{username,password,client:agendaClientKind()}),logout:()=>request('logout',{})}
+ setTimeout(sweepPersistent,0);
+ return{request,prime,generations:()=>new Map(domainGenerations),clearCache,clearDomain:clearCache,login:(username,password,extra)=>request('login',{username,password,client:agendaClientKind(),...(extra&&typeof extra==='object'?extra:{})}),logout:()=>request('logout',{})}
 }
 const XLSX_CDN_URL='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
 let xlsxLoaderPromise=null;

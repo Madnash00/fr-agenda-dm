@@ -13,7 +13,7 @@ assert.equal(tab('Mozilla/5.0 (Linux; Android 14; Pixel 8)').K(),'mobile');
 assert.equal(tab('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',5).K(),'mobile','iPad in modalita desktop');
 assert.equal(tab('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',0).K(),'desktop');
 assert.equal(tab().K(),'desktop');
-assert.ok(/request\('login',\{username,password,client:agendaClientKind\(\)\}\)/.test(api),'il login comunica il tipo di dispositivo');
+assert.ok(/request\('login',\{username,password,client:agendaClientKind\(\),/.test(api),'il login comunica il tipo di dispositivo');
 // Login, app chiusa dal sistema in background (sessionStorage perso), riapertura
 const a=tab('iPhone');a.S.setSession('tok-A',{user_id:'STO1',role:'STORE'});
 const reopened=tab('iPhone');assert.equal(reopened.S.getToken(),'tok-A','riapertura: si rientra senza login');

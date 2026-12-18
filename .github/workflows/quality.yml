@@ -106,6 +106,8 @@ jobs:
         run: node scripts/test-smartworking.mjs
       - name: INFO VARIE Sede / Riunione Distretto / export Outlook
         run: node scripts/test-info-varie-sede-riunione.mjs
+      - name: Velocita caricamento (login unico, riapertura, cache locale, service worker)
+        run: node scripts/test-velocita.mjs
       - name: Disattiva per me
         run: node scripts/test-disattiva-per-me.mjs
       - name: Negozio unico
