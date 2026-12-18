@@ -104,6 +104,8 @@ jobs:
         run: node scripts/test-negozio-teamsystem.mjs
       - name: Smartworking INFO VARIE
         run: node scripts/test-smartworking.mjs
+      - name: INFO VARIE Sede / Riunione Distretto / export Outlook
+        run: node scripts/test-info-varie-sede-riunione.mjs
       - name: Disattiva per me
         run: node scripts/test-disattiva-per-me.mjs
       - name: Negozio unico

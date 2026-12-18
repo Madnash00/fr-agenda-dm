@@ -1,0 +1,30 @@
+/* Richiesta del 18/12/2026: INFO VARIE · cella DM: tipo SEDE (casetta, verde come Store Visit, in legenda dopo Ferie DM);
+   cella SM: tipo RIUNIONE DISTRETTO (segnaposto rosso); CALL rossa; icone mobile uguali al desktop;
+   ESPORTA OUTLOOK anche di FERIE, SMART WORKING e SEDE. */
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const app=readFileSync('assets/js/app.js','utf8'),html=readFileSync('index.html','utf8'),css=readFileSync('assets/css/app.css','utf8');
+assert.ok(/DM_OFFICE:\{abbr:'<svg class="ev-icon"[^']*',text:'SEDE',cls:'dm-office',label:'Sede'\}/.test(app),'tipo SEDE con icona casetta');
+assert.ok(/DISTRICT_MEETING:\{abbr:'<svg class="ev-icon"[^']*',text:'RIUNIONE',cls:'district-meeting',label:'Riunione Distretto'\}/.test(app),'tipo RIUNIONE DISTRETTO con segnaposto');
+assert.ok(/CALL_DISTRICT:\{abbr:'<svg class="ev-icon"/.test(app),'CALL con icona SVG (uguale su desktop e mobile)');
+assert.ok(app.includes('<option value="DM_OFFICE">SEDE</option><option value="DISTRICT_MEETING">RIUNIONE DISTRETTO</option>'),'scelte nella maschera INFO VARIE');
+assert.ok(app.includes("e.event_type==='SMART_WORKING'||e.event_type==='DM_OFFICE');\n  else if(track==='SM')filtered=events.filter(e=>e.event_type==='CALL_DISTRICT'||e.event_type==='DISTRICT_MEETING');"),'SEDE nella cella DM, RIUNIONE nella cella SM');
+assert.ok(app.includes("e.event_type==='DM_OFFICE'?track==='DM':e.event_type==='CALL_DISTRICT'||e.event_type==='DISTRICT_MEETING'?track==='SM'"),'dettaglio cella coerente');
+assert.ok(app.includes("['DM_HOLIDAY','CALL_DISTRICT','SMART_WORKING','NOTE','DM_OFFICE','DISTRICT_MEETING']"),'modificabili');
+const leg=html.slice(html.indexOf('<div class="legend card">'),html.indexOf('</div>',html.indexOf('<div class="legend card">')));
+assert.ok(leg.indexOf('Ferie DM')<leg.indexOf('> Sede<')&&leg.indexOf('> Sede<')<leg.indexOf('Ferie SM'),'legenda: Sede subito dopo Ferie DM');
+assert.ok(leg.includes('Riunione Distretto')&&!leg.includes('📞'),'legenda: Riunione Distretto, Call con icona SVG');
+assert.ok(/\.chip\.dm-office,\.event-chip\.dm-office\{background:#5f8a72!important/.test(css),'SEDE verde come Store Visit');
+assert.ok(/\.chip\.call-district,\.event-chip\.call-district,\.calendar\.transposed \.event-chip\.call-district,\.chip\.district-meeting,\.event-chip\.district-meeting\{background:#c43d3d!important/.test(css),'CALL e RIUNIONE rosse ovunque');
+assert.ok(/\n\.event-chip\.smart-working\{background:#2563c9!important/.test(css),'smartworking blu anche fuori dal calendario desktop (mobile)');
+assert.ok(app.includes("(!storeId&&e.event_type==='NOTE')?{abbr:'⚑',cls:'info-general'"),'mobile: nota generale con la bandierina del desktop');
+// Export Outlook (runtime)
+const src=app.slice(app.indexOf('const OUTLOOK_INFO_TYPES'),app.indexOf('async function openOutlook'));
+const app2={events:[],exports:[]};
+const fn=new Function('app','isoDate','isoMonday','addDays','storeById',src+';return outlookEvents;');
+const iso=d=>d.toISOString().slice(0,10);
+const out=fn(app2,iso,()=>new Date('2026-12-14T00:00:00Z'),(d,n)=>new Date(d.getTime()+n*864e5),id=>({name:'NEG '+id}));
+app2.events=[{id:'1',event_type:'DM_HOLIDAY',event_date:'2026-12-14',store_id:null},{id:'2',event_type:'SMART_WORKING',event_date:'2026-12-15',store_id:null},{id:'3',event_type:'DM_OFFICE',event_date:'2026-12-16',store_id:null},{id:'4',event_type:'CALL_DISTRICT',event_date:'2026-12-16',store_id:null},{id:'5',event_type:'NOTE',event_date:'2026-12-16',store_id:null},{id:'6',event_type:'STORE_VISIT',event_date:'2026-12-17',store_id:'S1'},{id:'7',event_type:'DISTRICT_MEETING',event_date:'2026-12-18',store_id:null}];
+const r=out(2026,51,51,false).map(x=>x.title+'|'+x.status);
+assert.deepEqual(r,['FERIE|OOF','SMART WORKING|WORKINGELSEWHERE','SEDE|FREE','SV NEG S1|FREE'],'Outlook: ferie, smart working, sede e SV; niente call/note/riunioni');
+console.log('PASS: SEDE / RIUNIONE DISTRETTO / CALL rossa / export Outlook');
