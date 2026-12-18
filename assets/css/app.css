@@ -3230,3 +3230,10 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 @media (min-width:761px){
  #actionPlanForm #ap-objectives-page.ap-guided-editing>.apy-review-charts{position:sticky;top:0;z-index:6;max-height:44vh;overflow:auto;background:#f4f5f7;padding:8px;margin:0 0 10px;border:1px solid #e3e6e9;border-radius:12px;box-shadow:0 6px 14px rgba(28,35,40,.08)}
 }
+
+/* Info varie: icone SVG uniformi desktop/mobile (Sede, Call, Riunione Distretto) */
+.chip.dm-office,.event-chip.dm-office{background:#5f8a72!important;color:#fff!important;border:0!important;display:inline-flex;align-items:center;justify-content:center}
+.chip.call-district,.event-chip.call-district,.calendar.transposed .event-chip.call-district,.chip.district-meeting,.event-chip.district-meeting{background:#c43d3d!important;color:#fff!important;border:0!important;display:inline-flex;align-items:center;justify-content:center}
+.chip .ev-icon,.event-chip .ev-icon{width:12px;height:12px;display:block;flex:0 0 auto}
+.event-chip.smart-working{background:#2563c9!important;color:#fff!important;border:0!important;display:inline-flex;align-items:center;justify-content:center}
+.event-chip.info-general{background:#737b80!important;color:#fff!important;border:0!important;display:inline-flex;align-items:center;justify-content:center}
