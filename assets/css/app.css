@@ -3237,3 +3237,5 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .chip .ev-icon,.event-chip .ev-icon{width:12px;height:12px;display:block;flex:0 0 auto}
 .event-chip.smart-working{background:#2563c9!important;color:#fff!important;border:0!important;display:inline-flex;align-items:center;justify-content:center}
 .event-chip.info-general{background:#737b80!important;color:#fff!important;border:0!important;display:inline-flex;align-items:center;justify-content:center}
+/* VELOCITA' 18/12/2026: settimane dell'Agenda fuori schermo non impaginate finche' non servono */
+#agendaDmList .agenda-dm-week{content-visibility:auto;contain-intrinsic-size:auto 320px}
