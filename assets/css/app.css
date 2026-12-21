@@ -3344,3 +3344,36 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .bf-locked{margin:0;font-size:12px;font-weight:700;color:#8a5a00;background:#fff6e5;border:1px solid #f3dcae;border-radius:8px;padding:7px 10px}
 .bf-locked.open{color:#25563a;background:var(--bf-green-soft,#e6f3ea);border-color:#c5e3cf}
 .bf-day-btns{display:flex;gap:6px}
+/* CONFERMA FERIE (Planning Ferie, DM) · 21/12/2026 */
+.holiday-confirm-card{--hc-rose:#984266;--hc-rose-soft:#f8eef3;--hc-green:#2f7d4f;--hc-green-soft:#e8f4ec}
+.holiday-confirm-card .section-head{align-items:flex-start}
+.hc-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.hc-table th{background:var(--hc-rose-soft);color:var(--hc-rose);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;text-align:left;padding:8px 9px;white-space:nowrap}
+.hc-table td{border-top:1px solid var(--line);padding:8px 9px;vertical-align:top}
+.hc-table .num{text-align:right;white-space:nowrap}
+.hc-months{display:inline-block;background:var(--hc-green-soft);color:var(--hc-green);font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.hc-mail-cell small{display:block;color:var(--muted);font-size:11px;max-width:220px;overflow-wrap:anywhere}
+.hc-mail{font-weight:700}.hc-mail.ok{color:var(--hc-green)}.hc-mail.warn{color:#a76b00}.hc-mail.err{color:#c0392b}
+.hc-modal{display:flex;flex-direction:column;gap:12px}
+.hc-intro{margin:0}
+.hc-tools{display:flex;gap:8px;justify-content:flex-end}
+.hc-calendar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-height:56dvh;overflow:auto;padding:2px}
+.hc-month{display:flex;flex-direction:column;gap:7px;text-align:left;border:1.5px solid var(--line);border-radius:12px;background:#fff;padding:10px;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,background .15s}
+.hc-month:hover{border-color:#cfa3b6}
+.hc-month.selected{border-color:#984266;background:#f8eef3;box-shadow:0 0 0 2px rgba(152,66,102,.12)}
+.hc-month-head{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.hc-month-head b{font-size:14px}
+.hc-month-head em{font-style:normal;font-size:10px;font-weight:700;color:#2f7d4f;background:#e8f4ec;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.hc-weeks{display:flex;flex-wrap:wrap;gap:4px}
+.hc-week{font-size:10.5px;border:1px solid var(--line);border-radius:6px;padding:2px 5px;background:#fafafa;color:#4d5257;white-space:nowrap}
+.hc-week b{margin-right:4px;color:#212931}
+.hc-month.selected .hc-week{background:#984266;border-color:#984266;color:#fff}
+.hc-month.selected .hc-week b{color:#fff}
+.hc-month-foot{font-size:11px;color:var(--muted)}
+.hc-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fafafa;min-height:44px;align-items:start}
+.hc-summary>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hc-summary span{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.hc-summary b{font-size:14px;overflow-wrap:anywhere}.hc-summary small{color:var(--muted);font-size:11.5px}
+.hc-warn{color:#c0392b}
+@media (max-width:760px){.modal.wide:has(.hc-modal) .modal-body{overflow-y:auto;min-height:0;overscroll-behavior:contain}.hc-calendar{grid-template-columns:repeat(2,minmax(0,1fr));max-height:40dvh}.hc-summary{grid-template-columns:1fr}.hc-tools{justify-content:flex-start}}
+.hc-period{display:block;white-space:nowrap}

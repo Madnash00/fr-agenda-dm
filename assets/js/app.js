@@ -1495,6 +1495,7 @@ async function loadHolidayPlanning(force=false){
  void loadHolidayPeriodYear(requestedYear,force).then(()=>{if(Number($('#holidayYear')?.value)===requestedYear&&holidayPlanningCache&&!holidayPlanningCache.all_stores&&Number(holidayPlanningCache.year)===requestedYear)renderHolidayGrid()}).catch(()=>{});
  const storeId=holidayCurrentStoreId(),year=Number($('#holidayYear')?.value)||new Date().getFullYear();
  void loadHolidayPlanningAudit(true,!!force);
+ if(typeof holidayConfirmSync==='function')holidayConfirmSync(!!force);
  if(!storeId){$('#holidayEmployeeSummary').innerHTML='<div class="empty">Nessun negozio disponibile.</div>';$('#holidayPlanningGrid').innerHTML='<div class="empty">Nessun negozio disponibile.</div>';return}
  try{
   if(holidayPlanningAllStoresSelected()){

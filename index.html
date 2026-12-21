@@ -14,14 +14,15 @@
 <link rel="manifest" href="./manifest.webmanifest?v=r35">
 <title>AGENDA DM · Fiorella Rubino</title>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32-r35.png">
-<link rel="stylesheet" href="./assets/css/app.css?v=99e9a5863d3bb6b0">
+<link rel="stylesheet" href="./assets/css/app.css?v=4c5bac1d4180db8a">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script defer src="./assets/js/cloud-api.js?v=4cd40a83b0165a57"></script>
+<script defer src="./assets/js/cloud-api.js?v=0d9a1eabc120efe6"></script>
 <script defer src="./assets/js/action-plan-guided.js?v=0e7241c8b5fb9248"></script>
-<script defer src="./assets/js/app.js?v=d11809242ea8d769"></script>
+<script defer src="./assets/js/app.js?v=562439ad4b370688"></script>
 <link rel="stylesheet" href="./assets/css/personnel-hours.css?v=cb3a6e4e680ccc68">
 <script defer src="./assets/js/ferie-dm.js?v=9b4e9ce0abcdce21"></script>
 <script defer src="./assets/js/briefing.js?v=3e4de03a084e9a97"></script>
+<script defer src="./assets/js/holiday-confirm.js?v=08571e1e1bb05b7c"></script>
 <script defer src="./assets/js/personnel-hours.js?v=fb511d86738d47cc"></script>
 </head>
 <body>
@@ -341,6 +342,7 @@
    <label>Anno<select id="holidayYear"></select></label>
    <label class="admin-only">Negozio<select id="holidayStore"></select></label>
    <button id="reloadHolidayBtn" class="btn">Aggiorna</button>
+   <button id="holidayConfirmBtn" class="btn primary hidden" type="button">INVIA CONFERMA</button>
   </div>
   <div class="holiday-toolbar-group"><p id="holidayPlanningMeta" class="holiday-view-note"></p><span id="holidaySaveStatus" class="holiday-saving" aria-live="polite"></span><button type="button" class="btn small hidden" id="retryHolidaySaveBtn">RIPROVA SALVATAGGIO</button></div>
  </div>
@@ -351,6 +353,10 @@
  <div class="card holiday-planning-card">
   <div class="section-head"><div><h3>Planning giornaliero</h3><p class="muted">Inserisci le ore di ferie oppure R per riposo. Il salvataggio è automatico.</p></div></div>
   <div id="holidayPlanningGrid" class="holiday-planning-scroll"><div class="empty">Nessun dato caricato.</div></div>
+ </div>
+ <div id="holidayConfirmPanel" class="card holiday-confirm-card hidden">
+  <div class="section-head"><div><h3>CONFERMA FERIE</h3><p class="muted">Storico delle conferme inviate al negozio: data, mesi e periodo confermati, totali ed esito dell’email con il PDF.</p></div><span id="holidayConfirmMeta" class="muted"></span></div>
+  <div id="holidayConfirmList" class="table-scroll"><div class="empty">Nessuna conferma caricata.</div></div>
  </div>
  <div id="holidayPlanningAuditPanel" class="card holiday-planning-audit hidden">
   <div class="section-head"><div><h3>Registro attività · Planning Ferie</h3><p class="muted">Modifiche effettuate dagli utenti NEGOZIO · storico disponibile dall’attivazione del nuovo backend.</p></div><button type="button" class="btn small" id="reloadHolidayPlanningAudit">Aggiorna registro</button></div>

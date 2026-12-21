@@ -110,6 +110,8 @@ jobs:
         run: node scripts/test-velocita.mjs
       - name: Sezione Briefing
         run: node scripts/test-briefing.mjs
+      - name: Conferma Ferie (Planning Ferie DM)
+        run: node scripts/test-conferma-ferie.mjs
       - name: Disattiva per me
         run: node scripts/test-disattiva-per-me.mjs
       - name: Negozio unico
