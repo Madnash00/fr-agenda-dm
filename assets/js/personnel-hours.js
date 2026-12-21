@@ -61,7 +61,7 @@
     if(/^\d{6}$/.test(dateDigits)){year=2000+Number(dateDigits.slice(0,2));dateMonth=Number(dateDigits.slice(2,4));}
     else if(/^\d{8}$/.test(dateDigits)){year=Number(dateDigits.slice(0,4));dateMonth=Number(dateDigits.slice(4,6));}
     if(year!==periodYear||dateMonth!==month)continue;
-    if(!allowedMonths.has(month)){monthsExcluded.add(month);continue;}
+    if(allowedMonths&&!allowedMonths.has(month)){monthsExcluded.add(month);continue;}
     monthsPresent.add(month);
     const raw=row[hoursCol],hours=typeof raw==='number'?raw:Number(String(raw??'').replace(',','.'));
     if(!Number.isFinite(hours))continue;
@@ -70,7 +70,9 @@
     if(old){old.work_hours+=hours;old.monthly_hours[month]=(old.monthly_hours[month]||0)+hours;}
     else totals.set(key,{store_name,store_code,employee_name,work_hours:hours,monthly_hours:{[month]:hours}});
   }
-  const missing=[...allowedMonths].filter(m=>!monthsPresent.has(m)).sort((a,b)=>a-b);
+  /* 21/12/2026: si leggono tutti i mesi del file; il confronto con gli straordinari si fa alla lettura, per negozio. */
+  const throughMonth=Math.max(0,...monthsPresent),expected=allowedMonths?[...allowedMonths]:Array.from({length:throughMonth},(_,i)=>i+1);
+  const missing=expected.filter(m=>!monthsPresent.has(m)).sort((a,b)=>a-b);
   if(missing.length)throw Error('Il file non contiene ore lavorate per i mesi '+missing.map(m=>monthNames[m-1]).join(', ')+'/'+periodYear+'.');
   const rows=[...totals.values()].map(r=>({...r,store_name:canonicalStoreName(r.store_name,r.store_code),work_hours:round(r.work_hours),monthly_hours:Object.fromEntries(Object.entries(r.monthly_hours).map(([m,h])=>[m,round(h)]))}));
   if(!rows.length||rows.length>7500)throw Error('Numero dipendenti aggregati non valido (1–7.500): '+rows.length+'.');
@@ -80,7 +82,7 @@
   const csvCell=v=>{const t=String(v??'');return /[;"\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
   const csv=['MAGA;DESC;NOME;MESE;OREL'];
   [...totals.values()].forEach(r=>Object.keys(r.monthly_hours).sort((a,b)=>a-b).forEach(m=>csv.push([r.store_code,r.store_name,r.employee_name,m,round(r.monthly_hours[m])].map(csvCell).join(';'))));
-  return {rows,monthsExcluded:[...monthsExcluded].sort((a,b)=>a-b),monthNames,archiveCsv:csv.join('\n')};
+  return {rows,monthsExcluded:[...monthsExcluded].sort((a,b)=>a-b),monthNames,throughMonth,archiveCsv:csv.join('\n')};
  }
 async function handleImport(file){
   if(!file||currentUser?.role!=='ADMIN')return;
@@ -89,16 +91,19 @@ async function handleImport(file){
   if(btn){btn.disabled=true;btn.textContent='Verifico il periodo degli straordinari…';}
   try{
    // Always check the entire district, regardless of the store currently selected in the report.
+   /* 21/12/2026: l'ordine degli import non conta. Le ore si salvano mese per mese per tutti i
+      negozi riconosciuti; il confronto con gli straordinari (solo i mesi presenti per lo stesso
+      negozio) si ricalcola da solo a ogni nuovo import di qualunque DM. L'anno e' quello
+      dell'ultimo import straordinari, altrimenti l'anno in corso. */
    const check=await window.agendaCloudApi.request('getGlobalImportOvertimePeriods',{__force:true});
    const periods=(check?.periods||[]).filter(k=>/^20\d{2}-\d{2}$/.test(k)).sort().reverse();
-   if(!periods.length)throw Error('Importa prima gli straordinari: non risultano mesi disponibili.');
-   const latest={year:Number(periods[0].slice(0,4)),month:Number(periods[0].slice(5,7))};
-   const available=new Set(periods.filter(k=>Number(k.slice(0,4))===latest.year).map(k=>Number(k.slice(5,7))));
+   const year=periods.length?Number(periods[0].slice(0,4)):new Date().getFullYear();
    if(btn)btn.textContent='Analizzo le ore mensili del file…';
-   const parsed=await parseWorkbook(file,latest.year,available),rows=parsed.rows;
-   const excluded=parsed.monthsExcluded.map(m=>parsed.monthNames[m-1]).join(', ');
-   const message='Importare '+rows.length+' dipendenti? Saranno sommate solo le ore dei mesi che risultano negli STRAORDINARI dello stesso DM e dello stesso negozio, fino a '+parsed.monthNames[latest.month-1]+' '+latest.year+'.'
-    +(excluded?'\nMesi presenti nel file ma esclusi dal calcolo: '+excluded+'.':'')
+   const parsed=await parseWorkbook(file,year,null),rows=parsed.rows;
+   if(!parsed.throughMonth)throw Error('Il file non contiene ore lavorate per il '+year+'.');
+   const latest={year,month:parsed.throughMonth};
+   const excluded='';
+   const message='Importare '+rows.length+' dipendenti (ore da GENNAIO a '+parsed.monthNames[latest.month-1]+' '+latest.year+')? Per ogni negozio il confronto usa solo i mesi in cui ci sono straordinari dello stesso negozio: se il file straordinari arriva dopo, il confronto si aggiorna da solo per tutti i DM, gli RM e i negozi.'
     +'\nSu Drive viene archiviato il dettaglio delle ore mensili estratte; il precedente YTD sarà sostituito solo per i negozi riconosciuti, distribuiti ai rispettivi DM.';
    if(!confirm(message))return;
    if(btn)btn.textContent='Salvo le ore…';
@@ -106,7 +111,7 @@ async function handleImport(file){
    if(!Number(result?.imported_rows))throw Error('Salvataggio non confermato: nessuna riga importata.');
    await loadOvertimeCheck(true);
    const missing=result.unmatched_stores||[];
-   toast('Ore personale: '+result.imported_rows+' dipendenti importati (solo mesi presenti negli straordinari, fino a '+parsed.monthNames[latest.month-1]+' '+latest.year+')'+(missing.length?' · '+missing.length+' negozi non associati':''),!!missing.length);
+   toast('Ore personale: '+result.imported_rows+' dipendenti importati, fino a '+parsed.monthNames[latest.month-1]+' '+latest.year+(missing.length?' · '+missing.length+' negozi non associati':''),!!missing.length);
    if(missing.length)showModal('Negozi non associati','<p>Questi negozi non sono stati associati in modo univoco a un DM della catena:</p><p>'+missing.map(esc).join(', ')+'</p>');
   }catch(e){toast(e.message||'Impossibile importare le ore personale.',true);}
   finally{if(btn){btn.disabled=false;btn.textContent='IMPORTA ORE PERSONALE';}}
