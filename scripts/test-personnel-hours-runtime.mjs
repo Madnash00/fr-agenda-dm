@@ -76,4 +76,13 @@ assert.deepEqual(conNov.rows.find(r=>r.employee_name==='GIUSTI ELISABETTA').mont
  const pd=await api.parseWorkbook(file,2026,new Set([1,11]));sandbox.XLSX.read=prevRead;
  assert.deepEqual(pd.rows.find(r=>r.employee_name==='GIUSTI ELISABETTA').monthly_hours,{1:6,11:7},'modalita dense: righe lette anche dopo righe vuote');
  assert.ok(/^MAGA;DESC;NOME;MESE;OREL\n41980;RAVENNA C.C.ESP;GIUSTI ELISABETTA;1;6/.test(pd.archiveCsv),'archivio CSV delle ore mensili');}
+// 21/12/2026: import senza vincolo sui mesi degli straordinari (confronto ricalcolato dal backend V51).
+await assert.rejects(api.parseWorkbook(file,2026,null),/MARZO/,'un buco tra i mesi del file resta un errore');
+matrix.pop();workbookNames.length=0;
+{const tutti=await api.parseWorkbook(file,2026,null);
+ assert.equal(tutti.throughMonth,2,'mese finale = ultimo mese presente nel file');
+ assert.deepEqual(tutti.monthsExcluded,[],'nessun mese escluso');
+ assert.deepEqual(tutti.rows.find(r=>r.employee_name==='GIUSTI ELISABETTA').monthly_hours,{1:6,2:4.5},'tutti i mesi del file salvati');}
+{const hs=readFileSync('assets/js/personnel-hours.js','utf8');
+ assert.ok(hs.includes("const parsed=await parseWorkbook(file,year,null),rows=parsed.rows;")&&!hs.includes("Importa prima gli straordinari"),'le ore si possono importare prima o dopo gli straordinari');}
 console.log('PASS: il modulo ORE LAVORATE si esegue e produce le righe attese');
