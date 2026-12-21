@@ -2,10 +2,14 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const html=readFileSync('index.html','utf8'),app=readFileSync('assets/js/app.js','utf8'),bf=readFileSync('assets/js/briefing.js','utf8'),api=readFileSync('assets/js/cloud-api.js','utf8'),css=readFileSync('assets/css/app.css','utf8');
-const nav=html.slice(html.indexOf('data-nav-section="action-plans"'),html.indexOf('</div>',html.indexOf('data-page="actionplanreport"')));
-assert.ok(nav.indexOf('data-page="actionplanreport"')<nav.indexOf('data-page="briefing"')&&nav.includes('data-store-menu-key="briefing"'),'voce Briefing sotto ACTION PLAN, anche per i negozi');
+/* 21/12/2026: BRIEFING e' una voce di menu a se', subito sotto ACTION PLAN (non dentro). */
+const ap=html.indexOf('data-nav-section="action-plans"'),bs=html.indexOf('data-nav-section="briefing"'),apBlock=html.slice(ap,bs);
+assert.ok(ap>0&&bs>ap&&!apBlock.includes('data-page="briefing"'),'BRIEFING non e\' dentro ACTION PLAN');
+assert.ok(apBlock.includes('data-page="actionplanreport"')&&html.slice(bs,html.indexOf('</div>\n  </div>',bs)).includes('data-page="briefing" data-store-menu-key="briefing"'),'sezione BRIEFING subito dopo ACTION PLAN, anche per i negozi');
+assert.ok(html.includes('data-nav-group="briefing" aria-expanded="false"><span>BRIEFING</span>'),'intestazione BRIEFING');
 assert.ok(html.includes('<section id="page-briefing" class="page">')&&html.includes('id="briefingCalendar"')&&html.includes('id="briefingHistory"')&&html.includes('id="briefingAnalysis" class="card briefing-analysis admin-only"'),'pagina con calendario, storico e analisi DM');
-assert.ok(app.includes("'overtimecheck','actionplans','briefing']")&&app.includes("['briefing','Briefing']]]"),'voce configurabile per NEGOZIO e DM');
+assert.ok(app.includes("'overtimecheck','actionplans','briefing']")&&(app.match(/\['briefing','BRIEFING',\[\['briefing','Briefing'\]\]\]/g)||[]).length===2,'gruppo BRIEFING configurabile per NEGOZIO e DM');
+assert.ok(app.includes("briefing:'briefing',")&&app.includes("briefing:['BRIEFING','Briefing'],")&&app.includes("['store-overtime','action-plans','briefing']"),'titolo e gruppo di menu propri');
 assert.ok(app.includes("if(page==='briefing'&&typeof loadBriefings==='function'){initBriefingControls();loadBriefings()}"),'apertura pagina');
 assert.ok(api.includes("getBriefings:'briefing'")&&api.includes("completeBriefing:['briefing','audit']")&&api.includes("commentBriefing:['briefing','audit']"),'cache e invalidazioni');
 assert.ok(bf.includes('Vuoi effettuare un briefing col team in questa data?')&&bf.includes('>ANNULLA<')&&bf.includes('>OK<'),'conferma prenotazione OK / ANNULLA');
