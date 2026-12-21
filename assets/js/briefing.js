@@ -26,6 +26,8 @@ function bfStoreFilter(){return bfIsDm()?String($('#briefingStoreFilter')?.value
 function bfAll(){return Array.isArray(briefingData?.briefings)?briefingData.briefings:[]}
 function bfVisible(){const f=bfStoreFilter();return bfAll().filter(b=>!f||b.store_id===f)}
 function bfStores(){const s=Array.isArray(briefingData?.stores)&&briefingData.stores.length?briefingData.stores:(app?.stores||[]).filter(x=>x.active!==false&&x.active!==0).map(x=>({store_id:String(x.id||x.store_id),name:String(x.name||'')}));return s}
+/* 21/12/2026: un resoconto commentato dal DM e' chiuso, il negozio non lo modifica piu'. */
+function bfLocked(b){if(!b||b.status!=='DONE')return false;if(typeof b.locked==='boolean')return b.locked;return (b.comments||[]).length>0}
 function bfById(id){return bfAll().find(b=>b.briefing_id===String(id))}
 function bfStoreLabel(b){return b.store_name||bfStores().find(s=>s.store_id===b.store_id)?.name||'Negozio'}
 
@@ -123,8 +125,10 @@ function bfDayClick(date){
  }
  if(!list.length)return;
  if(list.length===1&&list[0].status==='DONE'){bfOpenReport(list[0].briefing_id);return}
- showModal('Briefing · '+bfLongDate(date),`<div class="bf-day-list">${list.sort((a,b)=>bfStoreLabel(a).localeCompare(bfStoreLabel(b))).map(b=>`<div class="bf-day-item ${b.status==='DONE'?'done':'planned'}"><i></i><div><b>${esc(bfStoreLabel(b))}</b><small>${b.status==='DONE'?'Effettuato · '+bfPeople(b.attendees).length+' presenti':'Prenotato'+(b.planned_by?' da '+esc(b.planned_by):'')}</small></div>${b.status==='DONE'?`<button type="button" class="btn small" data-bf-open-modal="${esc(b.briefing_id)}">Apri</button>`:''}</div>`).join('')}</div>`);
+ /* un solo prenotato o piu' briefing: elenco del giorno con Apri / Elimina */
+ showModal('Briefing · '+bfLongDate(date),`<div class="bf-day-list">${list.sort((a,b)=>bfStoreLabel(a).localeCompare(bfStoreLabel(b))).map(b=>`<div class="bf-day-item ${b.status==='DONE'?'done':'planned'}"><i></i><div><b>${esc(bfStoreLabel(b))}</b><small>${b.status==='DONE'?'Effettuato · '+bfPeople(b.attendees).length+' presenti':'Prenotato'+(b.planned_by?' da '+esc(b.planned_by):'')}</small></div><span class="bf-day-btns">${b.status==='DONE'?`<button type="button" class="btn small" data-bf-open-modal="${esc(b.briefing_id)}">Apri</button>`:''}<button type="button" class="btn small danger" data-bf-del-modal="${esc(b.briefing_id)}">Elimina</button></span></div>`).join('')}</div>`);
  $$('[data-bf-open-modal]').forEach(x=>x.onclick=()=>bfOpenReport(x.dataset.bfOpenModal));
+ $$('[data-bf-del-modal]').forEach(x=>x.onclick=()=>{const it=bfById(x.dataset.bfDelModal);if(it)bfAskDmDelete(it)});
 }
 async function bfRun(action,payload,okMsg,btn){
  if(briefingBusy)return null;briefingBusy=true;const old=btn?.textContent;if(btn){btn.disabled=true;btn.textContent='Salvataggio…'}
@@ -154,7 +158,14 @@ function bfAskDelete(b){
  $('[data-bf-cancel]').onclick=()=>closeModal();
  $('[data-bf-ok]').onclick=e=>bfRun('deleteBriefing',{briefing_id:b.briefing_id},'Briefing cancellato',e.currentTarget);
 }
+/* DM: elimina un briefing del negozio (prenotato o effettuato), con conferma. */
+function bfAskDmDelete(b){
+ showModal('Elimina briefing',`<div class="bf-confirm"><p class="bf-question">Eliminare il briefing di ${esc(bfStoreLabel(b))} del ${esc(bfLongDate(b.briefing_date))}?</p><p class="bf-date-big">${b.status==='DONE'?'Il resoconto e i commenti non saranno più visibili al negozio e al DM.':'La prenotazione sparirà dal calendario del negozio.'}</p><div class="bf-actions"><button type="button" class="btn" data-bf-cancel>ANNULLA</button><button type="button" class="btn danger" data-bf-ok>Elimina</button></div></div>`);
+ $('[data-bf-cancel]').onclick=()=>closeModal();
+ $('[data-bf-ok]').onclick=e=>bfRun('deleteBriefing',{briefing_id:b.briefing_id},'Briefing eliminato',e.currentTarget);
+}
 function bfOpenForm(b){
+ if(bfLocked(b)){toast('Resoconto già commentato dal DM: non è più modificabile.',true);return}
  const edit=b.status==='DONE';
  showModal(edit?'Modifica resoconto briefing':'Briefing effettuato',`<form class="bf-form" id="bfDoneForm">
   <label>Data briefing<input type="date" name="d" value="${esc(b.briefing_date)}" required></label>
@@ -171,15 +182,18 @@ function bfOpenReport(id){
  const people=bfPeople(b.attendees),topics=bfLines(b.topics),comments=b.comments||[];
  showModal('Briefing · '+(bfIsDm()?bfStoreLabel(b)+' · ':'')+bfShortDate(b.briefing_date),`<div class="bf-report">
   <div class="bf-report-head"><span class="bf-pill done">Effettuato</span><b>${esc(bfLongDate(b.briefing_date))}</b><small>${esc(bfStoreLabel(b))}${b.completed_by?' · compilato da '+esc(b.completed_by):''}${b.completed_at?' il '+esc(bfDateTime(b.completed_at)):''}</small></div>
+  ${bfIsStore()&&bfLocked(b)?'<p class="bf-locked">Resoconto commentato dal DM: non è più modificabile.</p>':''}${bfIsStore()&&b.reopened?`<p class="bf-locked open">${esc(b.reopened_by||'Il DM')} ha riaperto la modifica del resoconto: dopo il salvataggio tornerà chiuso.</p>`:''}${bfIsDm()&&b.reopened?`<p class="bf-locked open">Modifica riaperta al negozio${b.reopened_at?' il '+esc(bfDateTime(b.reopened_at)):''}: si richiude al prossimo salvataggio del negozio o al tuo prossimo commento.</p>`:''}
   <section><h4>Persone presenti · ${people.length}</h4><div class="bf-chips people">${people.map(p=>`<span>${esc(p)}</span>`).join('')||'<em>—</em>'}</div></section>
   <section><h4>Temi trattati</h4><ol class="bf-topics">${topics.map(t=>`<li>${esc(t)}</li>`).join('')||'<li>—</li>'}</ol></section>
   <section><h4>Note</h4><p class="bf-notes">${esc(b.notes||'—')}</p></section>
   <section class="bf-comments"><h4>Commenti del DM${comments.length?' · '+comments.length:''}</h4>${comments.map(c=>`<div class="bf-comment"><b>${esc(c.by||'DM')}</b><small>${esc(bfDateTime(c.at))}</small><p>${esc(c.text)}</p></div>`).join('')||'<p class="muted">Nessun commento.</p>'}
    ${bfIsDm()?`<form id="bfCommentForm" class="bf-form"><label>Aggiungi un commento<textarea name="c" rows="3" maxlength="2000" required placeholder="Il tuo commento al resoconto"></textarea></label><div class="bf-actions"><button type="submit" class="btn primary">Pubblica commento</button></div></form>`:''}</section>
-  <div class="bf-actions"><button type="button" class="btn" data-bf-pdf-modal>Scarica PDF</button>${bfIsStore()?'<button type="button" class="btn" data-bf-edit>Modifica resoconto</button>':''}<button type="button" class="btn primary" data-bf-cancel>Chiudi</button></div></div>`,true);
+  <div class="bf-actions">${bfIsDm()?`<button type="button" class="btn danger" data-bf-dm-del>Elimina briefing</button>${bfLocked(b)?'<button type="button" class="btn" data-bf-reopen>Riapri modifica al negozio</button>':''}`:''}<button type="button" class="btn" data-bf-pdf-modal>Scarica PDF</button>${bfIsStore()&&!bfLocked(b)?'<button type="button" class="btn" data-bf-edit>Modifica resoconto</button>':''}<button type="button" class="btn primary" data-bf-cancel>Chiudi</button></div></div>`,true);
  $('[data-bf-cancel]').onclick=()=>closeModal();
  $('[data-bf-pdf-modal]').onclick=e=>bfDownloadPdf(b.briefing_id,e.currentTarget);
  const ed=$('[data-bf-edit]');if(ed)ed.onclick=()=>bfOpenForm(b);
+ const ro=$('[data-bf-reopen]');if(ro)ro.onclick=async e=>{const r=await bfRun('reopenBriefing',{briefing_id:b.briefing_id},'Modifica del resoconto riaperta al negozio',e.currentTarget);if(r)bfOpenReport(b.briefing_id)};
+ const dd=$('[data-bf-dm-del]');if(dd)dd.onclick=()=>bfAskDmDelete(b);
  const cf=$('#bfCommentForm');if(cf)cf.onsubmit=async e=>{e.preventDefault();const t=e.target.c.value.trim();if(!t)return;const r=await bfRun('commentBriefing',{briefing_id:b.briefing_id,text:t},'Commento pubblicato',e.submitter||e.target.querySelector('[type=submit]'));if(r)bfOpenReport(b.briefing_id)};
 }
 
