@@ -24,4 +24,5 @@ assert.ok(bf.includes("bfIsStore()&&!bfLocked(b)?'<button type=\"button\" class=
 assert.ok(bf.includes("data-bf-reopen>Riapri modifica al negozio</button>")&&bf.includes("bfRun('reopenBriefing'"),'il DM riapre la modifica del resoconto al negozio');
 assert.ok(bf.includes("data-bf-dm-del>Elimina briefing</button>")&&bf.includes("data-bf-del-modal=")&&bf.includes("function bfAskDmDelete"),'il DM elimina il briefing (resoconto e prenotazioni)');
 assert.ok(readFileSync('assets/js/cloud-api.js','utf8').includes("reopenBriefing:['briefing','audit']"),'riapertura invalida la cache');
+assert.ok(bf.includes('(app?.stores||[]).filter(x=>!!x.active&&!x.hidden_for_me)'),'negozi disattivati (per me o per tutti) fuori dal monitoraggio');
 console.log('PASS: sezione BRIEFING');

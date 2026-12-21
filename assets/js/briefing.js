@@ -25,7 +25,7 @@ function bfLines(s){return String(s||'').split(/\n+/).map(x=>x.replace(/^[\s•\
 function bfStoreFilter(){return bfIsDm()?String($('#briefingStoreFilter')?.value||''):''}
 function bfAll(){return Array.isArray(briefingData?.briefings)?briefingData.briefings:[]}
 function bfVisible(){const f=bfStoreFilter();return bfAll().filter(b=>!f||b.store_id===f)}
-function bfStores(){const s=Array.isArray(briefingData?.stores)&&briefingData.stores.length?briefingData.stores:(app?.stores||[]).filter(x=>x.active!==false&&x.active!==0).map(x=>({store_id:String(x.id||x.store_id),name:String(x.name||'')}));return s}
+function bfStores(){const s=Array.isArray(briefingData?.stores)&&briefingData.stores.length?briefingData.stores:(app?.stores||[]).filter(x=>!!x.active&&!x.hidden_for_me).map(x=>({store_id:String(x.id||x.store_id),name:String(x.name||'')}));return s}
 /* 21/12/2026: un resoconto commentato dal DM e' chiuso, il negozio non lo modifica piu'. */
 function bfLocked(b){if(!b||b.status!=='DONE')return false;if(typeof b.locked==='boolean')return b.locked;return (b.comments||[]).length>0}
 function bfById(id){return bfAll().find(b=>b.briefing_id===String(id))}
