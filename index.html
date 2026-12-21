@@ -14,13 +14,14 @@
 <link rel="manifest" href="./manifest.webmanifest?v=r35">
 <title>AGENDA DM · Fiorella Rubino</title>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32-r35.png">
-<link rel="stylesheet" href="./assets/css/app.css?v=f71ba46e2e1cc652">
+<link rel="stylesheet" href="./assets/css/app.css?v=49f805ee5dec9352">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script defer src="./assets/js/cloud-api.js?v=0296f8dfb52dc337"></script>
+<script defer src="./assets/js/cloud-api.js?v=afcf6b3c06dcf115"></script>
 <script defer src="./assets/js/action-plan-guided.js?v=0e7241c8b5fb9248"></script>
-<script defer src="./assets/js/app.js?v=7bee28c1b3a55be1"></script>
+<script defer src="./assets/js/app.js?v=96993e117ab38fbf"></script>
 <link rel="stylesheet" href="./assets/css/personnel-hours.css?v=cb3a6e4e680ccc68">
 <script defer src="./assets/js/ferie-dm.js?v=9b4e9ce0abcdce21"></script>
+<script defer src="./assets/js/briefing.js?v=39d1bc4d09bc7b78"></script>
 <script defer src="./assets/js/personnel-hours.js?v=fb511d86738d47cc"></script>
 </head>
 <body>
@@ -72,6 +73,7 @@
    <div class="nav-submenu">
     <button class="nav-btn nav-sub-btn" data-page="actionplans" data-store-menu-key="actionplans">Action Plan</button>
     <button class="nav-btn nav-sub-btn admin-only" data-page="actionplanreport">Report Action Plan</button>
+    <button class="nav-btn nav-sub-btn" data-page="briefing" data-store-menu-key="briefing">Briefing</button>
    </div>
   </div>
   <div class="nav-section rm-only hidden open active" data-nav-section="rm-calendar">
@@ -481,6 +483,25 @@
  <div class="card action-plan-list-card">
   <div class="section-head"><div><h3>Action Plan</h3><p class="muted">Ogni scheda riassume stato, tempi, obiettivi, CHECK e alert del piano. APRI per consultarlo o aggiornarlo.</p></div></div>
   <div id="actionPlanList" class="table-scroll action-plan-list"><div class="empty">Caricamento Action Plan…</div></div>
+ </div>
+</section>
+<section id="page-briefing" class="page">
+ <div class="briefing-toolbar card">
+  <div class="briefing-toolbar-group">
+   <label>Anno<select id="briefingYear"></select></label>
+   <label class="admin-only">Negozio<select id="briefingStoreFilter"><option value="">Tutti i negozi</option></select></label>
+   <button id="briefingReloadBtn" class="btn" type="button">Aggiorna</button>
+  </div>
+  <div class="briefing-legend" aria-label="Legenda"><span><i class="bf-swatch planned"></i>Prenotato</span><span><i class="bf-swatch done"></i>Effettuato</span><span><i class="bf-swatch today"></i>Oggi</span></div>
+ </div>
+ <div id="briefingAnalysis" class="card briefing-analysis admin-only"></div>
+ <div class="card briefing-calendar-card">
+  <div class="section-head"><div><h3 id="briefingCalendarTitle">Calendario briefing</h3><p id="briefingCalendarHint" class="muted"></p></div></div>
+  <div id="briefingCalendar" class="briefing-year"><div class="empty">Caricamento briefing…</div></div>
+ </div>
+ <div class="card briefing-history-card">
+  <div class="section-head"><div><h3>Storico briefing effettuati</h3><p class="muted">Apri un resoconto per leggerlo, commentarlo o scaricarlo in PDF.</p></div></div>
+  <div id="briefingHistory" class="briefing-history"></div>
  </div>
 </section>
 <section id="page-actionplanreport" class="page admin-only">

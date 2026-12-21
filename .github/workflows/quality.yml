@@ -108,6 +108,8 @@ jobs:
         run: node scripts/test-info-varie-sede-riunione.mjs
       - name: Velocita caricamento (login unico, riapertura, cache locale, service worker)
         run: node scripts/test-velocita.mjs
+      - name: Sezione Briefing
+        run: node scripts/test-briefing.mjs
       - name: Disattiva per me
         run: node scripts/test-disattiva-per-me.mjs
       - name: Negozio unico
