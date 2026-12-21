@@ -20,4 +20,8 @@ assert.ok(bf.includes("if(bfIsStore()){\n  if(!list.length)")&&bf.includes("bfIs
 assert.ok(bf.includes('Negozi senza briefing')&&bf.includes("kpi('planned','Hanno prenotato'")&&bf.includes("kpi('done','Hanno effettuato'"),'analisi DM con percentuali e negozi mancanti');
 assert.ok(bf.includes('function bfShowTip')&&bf.includes("Prenotato${b.planned_by?' da '"),'pop-up con chi ha prenotato o effettuato');
 assert.ok(bf.includes("'BRIEFING DEL TEAM'")&&bf.includes('/Count ${n}')&&bf.includes("image('ImFR'"),'PDF con modello Fiorella Rubino, piu pagine');
+assert.ok(bf.includes("bfIsStore()&&!bfLocked(b)?'<button type=\"button\" class=\"btn\" data-bf-edit>Modifica resoconto</button>'")&&bf.includes('if(bfLocked(b)){toast('),'commentato dal DM: il negozio non modifica piu il resoconto');
+assert.ok(bf.includes("data-bf-reopen>Riapri modifica al negozio</button>")&&bf.includes("bfRun('reopenBriefing'"),'il DM riapre la modifica del resoconto al negozio');
+assert.ok(bf.includes("data-bf-dm-del>Elimina briefing</button>")&&bf.includes("data-bf-del-modal=")&&bf.includes("function bfAskDmDelete"),'il DM elimina il briefing (resoconto e prenotazioni)');
+assert.ok(readFileSync('assets/js/cloud-api.js','utf8').includes("reopenBriefing:['briefing','audit']"),'riapertura invalida la cache');
 console.log('PASS: sezione BRIEFING');

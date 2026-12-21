@@ -3341,3 +3341,6 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .bf-notes{margin:0;white-space:pre-wrap;background:#fafafa;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .bf-comment{border-left:3px solid var(--bf-green);background:var(--bf-green-soft);border-radius:8px;padding:8px 10px;margin-bottom:6px}
 .bf-comment small{margin-left:8px;color:var(--muted)}.bf-comment p{margin:4px 0 0;white-space:pre-wrap}
+.bf-locked{margin:0;font-size:12px;font-weight:700;color:#8a5a00;background:#fff6e5;border:1px solid #f3dcae;border-radius:8px;padding:7px 10px}
+.bf-locked.open{color:#25563a;background:var(--bf-green-soft,#e6f3ea);border-color:#c5e3cf}
+.bf-day-btns{display:flex;gap:6px}

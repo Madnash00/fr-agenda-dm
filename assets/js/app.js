@@ -141,7 +141,7 @@ const PROFILE_SECTION_INFO={
  'DM|overtimecheck':{vede:'Check straordinari per negozio e dipendente.',fa:'Importa i file di straordinari e ore lavorate.',nonfa:'—'},
  'DM|actionplans':{vede:'Action Plan dei propri negozi e quelli degli altri DM sui negozi condivisi.',fa:'Crea, modifica ed elimina i propri piani.',nonfa:'Non modifica i piani scritti da altri DM.'},
  'DM|actionplanreport':{vede:'Report degli Action Plan e degli obiettivi.',fa:'Consulta e scarica il PDF.',nonfa:'—'},
- 'DM|briefing':{vede:'Calendario annuale dei briefing dei propri negozi (rosso prenotato, verde effettuato), analisi per mese con i negozi mancanti, storico dei resoconti.',fa:'Legge i resoconti, li commenta e scarica il PDF.',nonfa:'Non prenota né modifica i briefing: li gestisce il negozio.'},
+ 'DM|briefing':{vede:'Calendario annuale dei briefing dei propri negozi (rosso prenotato, verde effettuato), analisi per mese con i negozi mancanti, storico dei resoconti.',fa:'Legge i resoconti, li commenta e scarica il PDF; riapre al negozio la modifica di un resoconto commentato; elimina i briefing.',nonfa:'Non prenota e non compila i briefing: li gestisce il negozio.'},
  'DM|stores':{vede:'I propri negozi, con l’icona dei DM abbinati.',fa:'Crea e modifica negozi; un codice LOGIN già esistente viene abbinato, non duplicato.',nonfa:'—'},
  'DM|users':{vede:'Gli account del distretto.',fa:'Consulta.',nonfa:'La creazione di profili DM, RM e SM è riservata all’ADMIN.'},
  'DM|audit':{vede:'Registro operazioni ed esportazioni del distretto.',fa:'Consulta.',nonfa:'—'},
@@ -150,7 +150,7 @@ const PROFILE_SECTION_INFO={
  'NEGOZIO|holidayconsolidated':{vede:'Ferie consolidate del proprio negozio caricate dal DM.',fa:'Consulta.',nonfa:'Non importa file.'},
  'NEGOZIO|overtimecheck':{vede:'Check straordinari del proprio negozio.',fa:'Consulta.',nonfa:'Non importa file.'},
  'NEGOZIO|actionplans':{vede:'Action Plan del proprio negozio.',fa:'Compila gli Action Plan del negozio.',nonfa:'Non vede i piani di altri negozi.'},
- 'NEGOZIO|briefing':{vede:'Calendario annuale dei propri briefing, storico dei resoconti e commenti del DM.',fa:'Prenota, sposta e cancella i briefing; compila il resoconto (presenti, temi, note) e scarica il PDF.',nonfa:'Non vede i briefing di altri negozi.'}
+ 'NEGOZIO|briefing':{vede:'Calendario annuale dei propri briefing, storico dei resoconti e commenti del DM.',fa:'Prenota, sposta e cancella i briefing; compila il resoconto (presenti, temi, note) e scarica il PDF.',nonfa:'Non vede i briefing di altri negozi; non modifica un resoconto commentato dal DM, salvo riapertura del DM.'}
 };
 const PROFILE_LINK_INFO={'link-teamsystem':'Gestionale TeamSystem','link-wop':'Pianificazione WOP','link-wopstore':'Calendario WOP del negozio, in sola lettura','link-stockmonitor':'Monitor delle giacenze','link-sfstool':'Strumento SFS','link-dmdashboard':'Dashboard del DM','link-visualdashboard':'Dashboard Power BI Visual','link-sfsdashboard':'Dashboard Power BI SFS'};
 const PROFILE_ADMIN_INFO={chi:'Ha sempre tutte le funzioni dei DM, che non si possono spegnere, più le funzioni di amministrazione. Un DM o un RM con il flag ADMIN ottiene le stesse funzioni.',
