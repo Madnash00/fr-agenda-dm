@@ -186,7 +186,7 @@ function bfOpenReport(id){
   <section><h4>Persone presenti · ${people.length}</h4><div class="bf-chips people">${people.map(p=>`<span>${esc(p)}</span>`).join('')||'<em>—</em>'}</div></section>
   <section><h4>Temi trattati</h4><ol class="bf-topics">${topics.map(t=>`<li>${esc(t)}</li>`).join('')||'<li>—</li>'}</ol></section>
   <section><h4>Note</h4><p class="bf-notes">${esc(b.notes||'—')}</p></section>
-  <section class="bf-comments"><h4>Commenti del DM${comments.length?' · '+comments.length:''}</h4>${comments.map(c=>`<div class="bf-comment"><b>${esc(c.by||'DM')}</b><small>${esc(bfDateTime(c.at))}</small><p>${esc(c.text)}</p></div>`).join('')||'<p class="muted">Nessun commento.</p>'}
+  <section class="bf-comments"><h4>Commenti del DM${comments.length?' · '+comments.length:''}</h4>${comments.map(c=>`<div class="bf-comment"><b>${esc(c.by||'DM')}</b><small>${esc(bfDateTime(c.at))}</small><p>${esc(c.text)}</p>${bfIsDm()?bfMailLine(c):''}</div>`).join('')||'<p class="muted">Nessun commento.</p>'}
    ${bfIsDm()?`<form id="bfCommentForm" class="bf-form"><label>Aggiungi un commento<textarea name="c" rows="3" maxlength="2000" required placeholder="Il tuo commento al resoconto"></textarea></label><div class="bf-actions"><button type="submit" class="btn primary">Pubblica commento</button></div></form>`:''}</section>
   <div class="bf-actions">${bfIsDm()?`<button type="button" class="btn danger" data-bf-dm-del>Elimina briefing</button>${bfLocked(b)?'<button type="button" class="btn" data-bf-reopen>Riapri modifica al negozio</button>':''}`:''}<button type="button" class="btn" data-bf-pdf-modal>Scarica PDF</button>${bfIsStore()&&!bfLocked(b)?'<button type="button" class="btn" data-bf-edit>Modifica resoconto</button>':''}<button type="button" class="btn primary" data-bf-cancel>Chiudi</button></div></div>`,true);
  $('[data-bf-cancel]').onclick=()=>closeModal();
@@ -194,9 +194,36 @@ function bfOpenReport(id){
  const ed=$('[data-bf-edit]');if(ed)ed.onclick=()=>bfOpenForm(b);
  const ro=$('[data-bf-reopen]');if(ro)ro.onclick=async e=>{const r=await bfRun('reopenBriefing',{briefing_id:b.briefing_id},'Modifica del resoconto riaperta al negozio',e.currentTarget);if(r)bfOpenReport(b.briefing_id)};
  const dd=$('[data-bf-dm-del]');if(dd)dd.onclick=()=>bfAskDmDelete(b);
- const cf=$('#bfCommentForm');if(cf)cf.onsubmit=async e=>{e.preventDefault();const t=e.target.c.value.trim();if(!t)return;const r=await bfRun('commentBriefing',{briefing_id:b.briefing_id,text:t},'Commento pubblicato',e.submitter||e.target.querySelector('[type=submit]'));if(r)bfOpenReport(b.briefing_id)};
+ const cf=$('#bfCommentForm');if(cf)cf.onsubmit=e=>{e.preventDefault();const t=e.target.c.value.trim();if(t)bfPublishComment(b,t,e.submitter||e.target.querySelector('[type=submit]'))};
+ $$('[data-bf-resend]').forEach(x=>x.onclick=()=>bfSendCommentEmail(b,x.dataset.bfResend,x));
 }
 
+/* V57: email al negozio per il commento del DM (PDF del briefing allegato) e REINVIA EMAIL. */
+function bfMailLine(c){const s=String(c.email_status||'');if(!s)return '';
+ if(s==='SENT')return `<span class="bf-mail ok" title="${esc(bfDateTime(c.email_sent_at))}">✓ Email inviata al negozio${c.email_to?' · '+esc(c.email_to):''}</span>`;
+ const msg=s==='NO_EMAIL'?'Il negozio non ha un’email: aggiungila in Negozi e reinvia':s==='ERROR'?'Email non inviata'+(c.email_error?': '+esc(c.email_error):''):'Email non ancora inviata';
+ return `<span class="bf-mail ${s==='NO_EMAIL'?'warn':'err'}">${msg}</span><button type="button" class="btn small" data-bf-resend="${esc(c.comment_id)}">REINVIA EMAIL</button>`}
+function bfMergeBriefing(nb){if(!nb||!briefingData?.briefings)return;const i=briefingData.briefings.findIndex(x=>x.briefing_id===nb.briefing_id);if(i>=0)briefingData.briefings[i]={...briefingData.briefings[i],...nb,store_name:nb.store_name||briefingData.briefings[i].store_name}}
+async function bfPublishComment(b,text,btn){
+ if(briefingBusy)return;briefingBusy=true;const old=btn?.textContent;if(btn){btn.disabled=true;btn.textContent='Pubblicazione…'}
+ let saved=null;
+ try{saved=await window.agendaCloudApi.request('commentBriefing',{briefing_id:b.briefing_id,text})}
+ catch(err){toast(err?.message||'Commento non pubblicato',true);briefingBusy=false;if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=old}return}
+ bfMergeBriefing(saved);briefingBusy=false;
+ const c=(saved?.comments||[]).slice(-1)[0];
+ if(c?.comment_id)await bfSendCommentEmail(bfById(b.briefing_id)||saved,c.comment_id,btn,true);
+ closeModal();await loadBriefings(true);bfOpenReport(b.briefing_id);
+}
+async function bfSendCommentEmail(b,commentId,btn,afterPublish=false){
+ if(briefingBusy)return;briefingBusy=true;const old=btn?.textContent;if(btn){btn.disabled=true;btn.textContent='Invio email…'}
+ try{const full={...b,store_name:bfStoreLabel(b)},pdf=actionPlanPdfBytesToBase64(buildBriefingPdfBytes(full));
+  const r=await window.agendaCloudApi.request('sendBriefingCommentEmail',{briefing_id:b.briefing_id,comment_id:commentId,pdf_base64:pdf,__timeout:90000});
+  bfMergeBriefing(r.briefing);const s=r.email_status,pre=afterPublish?'Commento pubblicato · ':'';
+  toast(s==='SENT'?`${pre}email inviata a ${r.email_to}`:s==='NO_EMAIL'?`${pre}il negozio non ha un’email: nessun invio`:`${pre}email non inviata: ${r.email_error||'errore di invio'}`,s!=='SENT');
+ }catch(err){toast((afterPublish?'Commento pubblicato, ma ':'')+'email non inviata: '+(err?.message||'errore'),true)}
+ finally{briefingBusy=false;if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=old}}
+ if(!afterPublish){closeModal();await loadBriefings(true);bfOpenReport(b.briefing_id)}
+}
 /* --- PDF resoconto (modello Fiorella Rubino, A4, piu pagine se serve) --- */
 function bfPdfFileName(b){return ('Briefing_'+bfStoreLabel(b)+'_'+b.briefing_date).replace(/[^A-Za-z0-9_-]+/g,'_').replace(/_+/g,'_')+'.pdf'}
 function buildBriefingPdfBytes(b){

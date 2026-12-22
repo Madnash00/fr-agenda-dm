@@ -46,8 +46,9 @@ async function hcLoad(force=false){
 }
 function hcEmailCell(r){const s=String(r.email_status||'');
  if(s==='SENT')return `<span class="hc-mail ok" title="Inviata il ${esc(hcDateTime(r.email_sent_at))}${r.email_cc?' · copia a '+esc(r.email_cc):''}">✓ Inviata</span><small>${esc(r.email_to||'')}</small>`;
- if(s==='NO_EMAIL')return '<span class="hc-mail warn">Nessuna email negozio</span><small>Aggiungi l’email in Negozi</small>';
- if(s==='ERROR')return `<span class="hc-mail err" title="${esc(r.email_error||'')}">Invio non riuscito</span><small>${esc(r.email_error||'')}</small>`;
+ const again=`<button type="button" class="btn small hc-resend" data-hc-resend="${esc(r.confirmation_id)}">REINVIA EMAIL</button>`;
+ if(s==='NO_EMAIL')return '<span class="hc-mail warn">Nessuna email negozio</span><small>Aggiungi l’email in Negozi, poi reinvia</small>'+again;
+ if(s==='ERROR')return `<span class="hc-mail err" title="${esc(r.email_error||'')}">Invio non riuscito</span><small>${esc(r.email_error||'')}</small>${again}`;
  return '<span class="hc-mail">In invio</span>'}
 function hcRender(){
  const host=$('#holidayConfirmList');if(!host)return;const all=hcStoreId()==='__ALL__',rows=hcState.rows;
@@ -203,10 +204,19 @@ function buildHolidayConfirmPdfBytes(doc){
  let xref=`xref\n0 ${total+1}\n0000000000 65535 f \n`;for(let i=1;i<=total;i++)xref+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
  xref+=`trailer\n<< /Size ${total+1} /Root 1 0 R /Info 8 0 R >>\nstartxref\n${pos}\n%%EOF`;parts.push(enc(xref));return actionPlanPdfConcat(parts);
 }
+/* V57: REINVIA EMAIL della stessa conferma (stesso riepilogo, PDF rigenerato), senza nuove righe. */
+async function hcResend(id,btn){const r=hcState.rows.find(x=>x.confirmation_id===String(id));if(!r?.summary||hcBusy)return;hcBusy=true;const old=btn.textContent;btn.disabled=true;btn.textContent='Invio…';
+ try{const doc=hcDocFromRow(r),pdf=actionPlanPdfBytesToBase64(buildHolidayConfirmPdfBytes(doc));
+  const res=await window.agendaCloudApi.request('resendHolidayConfirmation',{confirmation_id:r.confirmation_id,pdf_base64:pdf,__timeout:90000});
+  const s=res.email_status;toast(s==='SENT'?`Conferma reinviata a ${res.email_to}`:s==='NO_EMAIL'?'Il negozio non ha ancora un’email: aggiungila in Negozi':'Email non inviata: '+(res.email_error||'errore di invio'),s!=='SENT');
+  if(res.confirmation){hcState.rows=hcState.rows.map(x=>x.confirmation_id===res.confirmation.confirmation_id?res.confirmation:x);hcRender()}else void hcLoad(true);
+ }catch(e){toast(e?.message||'Email non inviata',true);if(btn.isConnected){btn.disabled=false;btn.textContent=old}}
+ finally{hcBusy=false}}
 function hcDownloadPdf(id,btn){const r=hcState.rows.find(x=>x.confirmation_id===String(id));if(!r?.summary)return;
  try{if(btn)btn.disabled=true;const doc=hcDocFromRow(r);triggerActionPlanPdfDownload(buildHolidayConfirmPdfBytes(doc),hcPdfName(doc));toast('PDF della conferma scaricato')}catch(e){toast(e?.message||'PDF non disponibile',true)}finally{if(btn)btn.disabled=false}}
 
 document.addEventListener('click',e=>{
  if(e.target.closest('#holidayConfirmBtn')){hcOpenModal();return}
  const p=e.target.closest('[data-hc-pdf]');if(p)hcDownloadPdf(p.dataset.hcPdf,p);
+ const rs=e.target.closest('[data-hc-resend]');if(rs)void hcResend(rs.dataset.hcResend,rs);
 });
