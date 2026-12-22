@@ -114,6 +114,8 @@ jobs:
         run: node scripts/test-conferma-ferie.mjs
       - name: Email negozi (Briefing + Reinvia email)
         run: node scripts/test-email-negozi.mjs
+      - name: Commenti ferie DM
+        run: node scripts/test-commenti-ferie.mjs
       - name: Disattiva per me
         run: node scripts/test-disattiva-per-me.mjs
       - name: Negozio unico

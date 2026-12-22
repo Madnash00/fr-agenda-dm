@@ -14,15 +14,15 @@
 <link rel="manifest" href="./manifest.webmanifest?v=r35">
 <title>AGENDA DM · Fiorella Rubino</title>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32-r35.png">
-<link rel="stylesheet" href="./assets/css/app.css?v=8417e12a27fc30ff">
+<link rel="stylesheet" href="./assets/css/app.css?v=7d218bc00c27053d">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script defer src="./assets/js/cloud-api.js?v=471aca0f71be4b8b"></script>
+<script defer src="./assets/js/cloud-api.js?v=844315d5137fe2d3"></script>
 <script defer src="./assets/js/action-plan-guided.js?v=0e7241c8b5fb9248"></script>
 <script defer src="./assets/js/app.js?v=562439ad4b370688"></script>
 <link rel="stylesheet" href="./assets/css/personnel-hours.css?v=cb3a6e4e680ccc68">
 <script defer src="./assets/js/ferie-dm.js?v=9b4e9ce0abcdce21"></script>
 <script defer src="./assets/js/briefing.js?v=993e35c1278aec77"></script>
-<script defer src="./assets/js/holiday-confirm.js?v=fc45a73f3d56e962"></script>
+<script defer src="./assets/js/holiday-confirm.js?v=fcfa764371e4b3c5"></script>
 <script defer src="./assets/js/personnel-hours.js?v=fb511d86738d47cc"></script>
 </head>
 <body>
@@ -343,6 +343,7 @@
    <label class="admin-only">Negozio<select id="holidayStore"></select></label>
    <button id="reloadHolidayBtn" class="btn">Aggiorna</button>
    <button id="holidayConfirmBtn" class="btn primary hidden" type="button">INVIA CONFERMA</button>
+   <button id="holidayCommentBtn" class="btn hidden" type="button">COMMENTA</button>
   </div>
   <div class="holiday-toolbar-group"><p id="holidayPlanningMeta" class="holiday-view-note"></p><span id="holidaySaveStatus" class="holiday-saving" aria-live="polite"></span><button type="button" class="btn small hidden" id="retryHolidaySaveBtn">RIPROVA SALVATAGGIO</button></div>
  </div>
@@ -357,6 +358,10 @@
  <div id="holidayConfirmPanel" class="card holiday-confirm-card hidden">
   <div class="section-head"><div><h3>CONFERMA FERIE</h3><p class="muted">Storico delle conferme inviate al negozio: data, mesi e periodo confermati, totali ed esito dell’email con il PDF.</p></div><span id="holidayConfirmMeta" class="muted"></span></div>
   <div id="holidayConfirmList" class="table-scroll"><div class="empty">Nessuna conferma caricata.</div></div>
+ </div>
+ <div id="holidayCommentPanel" class="card holiday-confirm-card hidden">
+  <div class="section-head"><div><h3>COMMENTI FERIE</h3><p class="muted">Commenti del DM sul planning ferie, inviati al negozio via email con l’overview delle ferie inserite in quel momento.</p></div><span id="holidayCommentMeta" class="muted"></span></div>
+  <div id="holidayCommentList" class="table-scroll"><div class="empty">Nessun commento caricato.</div></div>
  </div>
  <div id="holidayPlanningAuditPanel" class="card holiday-planning-audit hidden">
   <div class="section-head"><div><h3>Registro attività · Planning Ferie</h3><p class="muted">Modifiche effettuate dagli utenti NEGOZIO · storico disponibile dall’attivazione del nuovo backend.</p></div><button type="button" class="btn small" id="reloadHolidayPlanningAudit">Aggiorna registro</button></div>
