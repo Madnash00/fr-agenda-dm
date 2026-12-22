@@ -23,7 +23,7 @@ const ctx={
  parseDate:ds=>new Date(`${ds}T00:00:00`),
  rmEventLabel:e=>String(e&&e.event_type||''),
  esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),
- applyRMCalendarFit:()=>{},requestAnimationFrame:fn=>fn(),
+ applyRMCalendarFit:()=>{},rmCalendarScrollToToday:()=>{},requestAnimationFrame:fn=>fn(),
  window:{},Date,Map,Math,String,Number,isNaN,JSON
 };
 vm.createContext(ctx);
