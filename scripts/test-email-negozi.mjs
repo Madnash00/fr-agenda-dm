@@ -11,5 +11,5 @@ assert.ok(bf.includes('data-bf-resend')&&bf.includes('>REINVIA EMAIL</button>'),
 assert.ok(bf.includes('${bfIsDm()?bfMailLine(c):\'\'}'),'esito email visibile solo al DM');
 assert.ok(hc.includes("request('resendHolidayConfirmation',{confirmation_id:r.confirmation_id,pdf_base64:pdf"),'REINVIA EMAIL della conferma ferie');
 assert.ok(/if\(s==='NO_EMAIL'\)return[^\n]*\+again;/.test(hc)&&/if\(s==='ERROR'\)return[^\n]*\$\{again\}`;/.test(hc),'REINVIA EMAIL solo su Nessuna email / Invio non riuscito');
-assert.ok(api.includes("resendHolidayConfirmation:['audit'],sendBriefingCommentEmail:['briefing','audit'],"),'invalidazione cache dopo gli invii');
+assert.ok(api.includes("resendHolidayConfirmation:['audit'],")&&api.includes("sendBriefingCommentEmail:['briefing','audit'],"),'invalidazione cache dopo gli invii');
 console.log('Email negozi (BRIEFING + REINVIA EMAIL): OK');

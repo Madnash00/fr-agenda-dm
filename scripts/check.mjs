@@ -54,6 +54,7 @@ execFileSync(process.execPath,['scripts/test-velocita.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-briefing.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-conferma-ferie.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-email-negozi.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['scripts/test-commenti-ferie.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-disattiva-per-me.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-negozio-unico.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-action-plan-chiusura.mjs'],{stdio:'inherit'});
