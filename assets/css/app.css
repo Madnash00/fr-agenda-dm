@@ -3377,3 +3377,8 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .hc-warn{color:#c0392b}
 @media (max-width:760px){.modal.wide:has(.hc-modal) .modal-body{overflow-y:auto;min-height:0;overscroll-behavior:contain}.hc-calendar{grid-template-columns:repeat(2,minmax(0,1fr));max-height:40dvh}.hc-summary{grid-template-columns:1fr}.hc-tools{justify-content:flex-start}}
 .hc-period{display:block;white-space:nowrap}
+/* V57: esito email del commento BRIEFING e REINVIA EMAIL */
+.bf-mail{display:inline-block;margin:6px 8px 0 0;font-size:11.5px;font-weight:700}
+.bf-mail.ok{color:var(--bf-green)}.bf-mail.warn{color:#a76b00}.bf-mail.err{color:#c0392b}
+.bf-comment [data-bf-resend]{margin-top:4px}
+.hc-resend{margin-top:5px}
