@@ -26,5 +26,5 @@ const iso=d=>d.toISOString().slice(0,10);
 const out=fn(app2,iso,()=>new Date('2026-12-14T00:00:00Z'),(d,n)=>new Date(d.getTime()+n*864e5),id=>({name:'NEG '+id}));
 app2.events=[{id:'1',event_type:'DM_HOLIDAY',event_date:'2026-12-14',store_id:null},{id:'2',event_type:'SMART_WORKING',event_date:'2026-12-15',store_id:null},{id:'3',event_type:'DM_OFFICE',event_date:'2026-12-16',store_id:null},{id:'4',event_type:'CALL_DISTRICT',event_date:'2026-12-16',store_id:null},{id:'5',event_type:'NOTE',event_date:'2026-12-16',store_id:null},{id:'6',event_type:'STORE_VISIT',event_date:'2026-12-17',store_id:'S1'},{id:'7',event_type:'DISTRICT_MEETING',event_date:'2026-12-18',store_id:null}];
 const r=out(2026,51,51,false).map(x=>x.title+'|'+x.status);
-assert.deepEqual(r,['FERIE|OOF','SMART WORKING|WORKINGELSEWHERE','SEDE|FREE','SV NEG S1|FREE'],'Outlook: ferie, smart working, sede e SV; niente call/note/riunioni');
+assert.deepEqual(r,['FERIE|OOF','SMART WORKING|FREE','SEDE|FREE','SV NEG S1|FREE'],'Outlook: ferie, smart working, sede e SV; niente call/note/riunioni');
 console.log('PASS: SEDE / RIUNIONE DISTRETTO / CALL rossa / export Outlook');

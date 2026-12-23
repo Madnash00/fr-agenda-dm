@@ -8,5 +8,5 @@ assert.ok(app.includes("{const g=rmCalEl('grid');if(g)delete g.dataset.todayScro
 assert.ok(app.includes("table.style.marginRight=")&&app.includes("host.querySelector('thead .rm-dm-col')"),'oggi subito dopo la colonna DM, anche negli ultimi giorni del mese');
 assert.ok(existsSync('assets/img/wop-favicon.svg')&&/<svg[\s\S]*>W<\/text><\/svg>/.test(readFileSync('assets/img/wop-favicon.svg','utf8'))&&!/script/i.test(readFileSync('assets/img/wop-favicon.svg','utf8')),'icona WOP locale, senza script');
 assert.ok(app.includes("'./assets/img/wop-favicon.svg'")&&app.includes('wop-app|frofficineai-lang'),'favicon WOP per entrambe le app WOP');
-assert.ok(css.includes('.nav-launch-btn[data-profile-link^="link-wop"] .nav-launch-favicon+span{flex:1;text-align:left}'),'etichetta WOP allineata');
+assert.ok(css.includes('.sidebar .nav-launch-btn[data-profile-link^="link-wop"]{position:relative;justify-content:center;text-align:center'),'scritta WOP al centro del tasto');
 console.log('Overview oggi + favicon WOP: OK');
