@@ -116,6 +116,10 @@ jobs:
         run: node scripts/test-email-negozi.mjs
       - name: Commenti ferie DM
         run: node scripts/test-commenti-ferie.mjs
+      - name: Overview DM oggi + favicon WOP
+        run: node scripts/test-overview-oggi-wop.mjs
+      - name: Negozi multi-DM e archivio comune
+        run: node scripts/test-negozi-multidm.mjs
       - name: Disattiva per me
         run: node scripts/test-disattiva-per-me.mjs
       - name: Negozio unico
