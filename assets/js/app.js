@@ -1171,7 +1171,7 @@ function renderAudit(){if(currentUser?.role!=='ADMIN')return;$('#auditTable').in
 
 
 
-const OUTLOOK_INFO_TYPES={DM_HOLIDAY:{title:'FERIE',status:'OOF'},SMART_WORKING:{title:'SMART WORKING',status:'WORKINGELSEWHERE'},DM_OFFICE:{title:'SEDE',status:'FREE'}};
+const OUTLOOK_INFO_TYPES={DM_HOLIDAY:{title:'FERIE',status:'OOF'},SMART_WORKING:{title:'SMART WORKING',status:'FREE'},DM_OFFICE:{title:'SEDE',status:'FREE'}};
 function outlookEvents(year,wf,wt,onlyNew){
  const start=isoDate(isoMonday(year,wf)),end=isoDate(addDays(isoMonday(year,wt),6)),exported=new Set(app.exports.flatMap(x=>x.event_ids||[]));
  const periodEvents=app.events.filter(e=>e.event_date>=start&&e.event_date<=end&&(e.event_type==='STORE_VISIT'||(e.store_id==null||e.store_id==='')&&OUTLOOK_INFO_TYPES[e.event_type]));
@@ -1189,7 +1189,7 @@ async function openOutlook(){const cur=isoWeekInfo(new Date()),years=[2024,2025,
 function icsEscape(s){return String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
 function nextDate(s){return isoDate(addDays(parseDate(s),1)).replaceAll('-','')}
 function outlookSvUid(e){return `agenda-dm-sv-${String(currentUser?.admin_id||currentUser?.id||'dm').replace(/[^a-zA-Z0-9_-]/g,'')}-${String(e.event_date).replaceAll('-','')}@local`}
-function downloadIcs(items){const now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');let lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AGENDA DM//Fiorella Rubino//IT','CALSCALE:GREGORIAN','METHOD:PUBLISH'];for(const x of items){const e=x.event,ds=e.event_date.replaceAll('-','');lines.push('BEGIN:VEVENT',`UID:${e.event_type==='STORE_VISIT'?outlookSvUid(e):`agenda-dm-${e.id}-${ds}@local`}`,`DTSTAMP:${now}`,`LAST-MODIFIED:${now}`,`SEQUENCE:${e.event_type==='STORE_VISIT'?Math.max(0,Math.floor(new Date(e.updated_at||e.created_at||Date.now()).getTime()/1000)||0):0}`,`DTSTART;VALUE=DATE:${ds}`,`DTEND;VALUE=DATE:${nextDate(e.event_date)}`,`SUMMARY:${icsEscape(x.title)}`,`X-MICROSOFT-CDO-BUSYSTATUS:${x.status}`,x.status==='FREE'?'TRANSP:TRANSPARENT':'TRANSP:OPAQUE');if(e.note)lines.push(`DESCRIPTION:${icsEscape(e.note)}`);lines.push('END:VEVENT')}lines.push('END:VCALENDAR');downloadBlob(lines.join('\r\n'),'AGENDA_DM.ics','text/calendar;charset=utf-8')}
+function downloadIcs(items){const now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');let lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AGENDA DM//Fiorella Rubino//IT','CALSCALE:GREGORIAN','METHOD:PUBLISH'];for(const x of items){const e=x.event,ds=e.event_date.replaceAll('-','');lines.push('BEGIN:VEVENT',`UID:${e.event_type==='STORE_VISIT'?outlookSvUid(e):`agenda-dm-${e.id}-${ds}@local`}`,`DTSTAMP:${now}`,`LAST-MODIFIED:${now}`,`SEQUENCE:${e.event_type==='STORE_VISIT'?Math.max(0,Math.floor(new Date(e.updated_at||e.created_at||Date.now()).getTime()/1000)||0):e.event_type==='SMART_WORKING'?1:0}`,`DTSTART;VALUE=DATE:${ds}`,`DTEND;VALUE=DATE:${nextDate(e.event_date)}`,`SUMMARY:${icsEscape(x.title)}`,`X-MICROSOFT-CDO-BUSYSTATUS:${x.status}`,x.status==='FREE'?'TRANSP:TRANSPARENT':'TRANSP:OPAQUE');if(e.note)lines.push(`DESCRIPTION:${icsEscape(e.note)}`);lines.push('END:VEVENT')}lines.push('END:VCALENDAR');downloadBlob(lines.join('\r\n'),'AGENDA_DM.ics','text/calendar;charset=utf-8')}
 
 
 
