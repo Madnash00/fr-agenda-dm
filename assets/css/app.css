@@ -3392,6 +3392,12 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .sidebar .nav-launch-btn[data-profile-link^="link-wop"]{position:relative;justify-content:center;text-align:center;padding-left:32px;padding-right:32px}
 .sidebar .nav-launch-btn[data-profile-link^="link-wop"] .nav-launch-favicon{position:absolute;left:9px;margin-right:0}
 .sidebar .nav-launch-btn[data-profile-link^="link-wop"] .nav-launch-icon{position:absolute;right:9px}
+/* Mobile: scritta al centro in tutti i tasti dei Collegamenti, icona a sinistra e freccia a destra. */
+@media screen and (max-width:1023px){
+ .sidebar .nav-launch-btn{justify-content:center;text-align:center;padding-left:32px;padding-right:32px}
+ .sidebar .nav-launch-btn>.nav-launch-favicon{margin-right:0}
+ .sidebar .nav-launch-btn>.nav-launch-icon{position:absolute;right:9px;top:50%;transform:translateY(-50%)}
+}
 /* V59: archivio comune dei negozi in NUOVO NEGOZIO */
 .store-archive{border:1px solid var(--line,#e2e6ea);border-radius:12px;background:#f8f9fa;padding:12px;display:grid;gap:8px}
 .store-archive>.muted{margin:0;font-size:11.5px;line-height:1.45}
