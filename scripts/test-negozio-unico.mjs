@@ -10,7 +10,7 @@ const ctx={esc:s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').repla
 const rows=ctx.storeMatchRowsHtml([{store_id:'S1',name:'PISTOIA',store_code:'339',email:'p@x',username:'fr339',why:['NOME','EMAIL'],dms:['Dm Uno'],mine:false},{store_id:'S2',name:'PISTOIA',why:['NOME'],dms:[],mine:true}],true);
 assert.ok(rows.includes('value="S1" checked')&&!rows.includes('value="S2"')&&rows.includes('Stesso NOME, EMAIL')&&rows.includes('DM: Dm Uno')&&rows.includes('già nella tua lista'),'elenco dei negozi esistenti con motivo e DM; quelli già miei non selezionabili');
 const dlg=grab('function storeMatchDialog(');
-assert.ok(dlg.includes("request('createStore',{...dati,link_store_id:id})")&&dlg.includes('Aggiungi alla mia lista')&&dlg.includes('storeMatchCancel'),'si può solo annullare o aggiungere alla propria lista');
+assert.ok(dlg.includes("request('createStore',{...dati,link_store_id:id})")&&dlg.includes('IMPORTA NEGOZIO')&&dlg.includes('storeMatchCancel'),'si può solo annullare o aggiungere alla propria lista');
 assert.ok(app.includes('data-import-link="${esc(r.row)}" checked> Aggiungi alla mia lista')&&app.includes("rows,link_rows:importLinks()})"),'import: spunta per aggiungere l esistente');
 assert.ok(html.includes('<button id="duplicateStoresBtn" class="btn super-admin-only hidden" type="button">NEGOZI DOPPI</button>')&&app.includes("$('#duplicateStoresBtn').onclick=openDuplicateStores"),'negozi doppi: tasto ADMIN');
 const dup=app.slice(app.indexOf('async function openDuplicateStores('),app.indexOf('function addStore('));
