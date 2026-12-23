@@ -95,4 +95,16 @@ assert.ok(app.includes('function apApplyClosedReadOnly(plan)'),'piano chiuso in 
 assert.ok(css.includes('#modalRoot .modal.ap-fullpage #actionPlanForm.apy-workflow{height:auto!important;min-height:0;display:block!important;overflow:visible!important}'),'il modulo a piena pagina non e piu bloccato all altezza della finestra');
 assert.ok(css.includes('#modalRoot .modal.ap-fullpage #actionPlanForm .apy-step.hidden{display:none!important}'),'gli step nascosti restano nascosti');
 assert.ok(app.includes("if(backBtn){actionButtons.prepend(backBtn);oldFooter?.remove()}")&&css.includes('#ap-objectives-page.ap-guided-editing>.modal-actions{display:none!important}'),'una sola barra in basso');
+/* 23/12/2026: il DM titolare elimina anche i piani CHIUSI; per tutti gli altri il tasto resta nascosto. */
+{
+ const run=(user,plan)=>{const hidden=[],nil={classList:{add(){}},querySelector:()=>null},doc={getElementById:()=>({querySelector:()=>null}),createElement:()=>({querySelector:()=>({})}),querySelectorAll:()=>[],querySelector:q=>q[0]==='#'&&!q.includes(' ')?{classList:{add:()=>hidden.push(q)}}:nil};
+  const c={currentUser:user,document:doc,esc:String,fmtDmy:String,String,closeModal(){}};vm.createContext(c);
+  vm.runInContext(guided.match(/function apCanClosePlan\(.*\n/)[0]+app.slice(app.indexOf('function apApplyClosedReadOnly('),app.indexOf('async function deleteActionPlanFromEditor(')),c);
+  c.apApplyClosedReadOnly(plan);return hidden};
+ const dm={role:'ADMIN',profile_role:'DM',admin_id:'ADM1'},piano={plan_id:'P1',admin_id:'ADM1',closed:true};
+ assert.deepEqual(run(dm,piano),['#addActionObjectiveBtn','#saveActionPlanDraftBtn'],'DM titolare: ELIMINA visibile, resto in sola lettura');
+ assert.ok(run(dm,{...piano,admin_id:'ADM2'}).includes('#deleteActionPlanBtn'),'piano di un altro DM: ELIMINA nascosto');
+ assert.ok(run({role:'STORE',profile_role:'NEGOZIO'},piano).includes('#deleteActionPlanBtn'),'negozio: ELIMINA nascosto');
+}
+
 console.log('PASS: Action Plan a piena pagina, data di fine, catalogo azioni, CHECK, alert, chiusura');

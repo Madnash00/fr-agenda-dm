@@ -9,4 +9,5 @@ assert.ok(app.includes("table.style.marginRight=")&&app.includes("host.querySele
 assert.ok(existsSync('assets/img/wop-favicon.svg')&&/<svg[\s\S]*>W<\/text><\/svg>/.test(readFileSync('assets/img/wop-favicon.svg','utf8'))&&!/script/i.test(readFileSync('assets/img/wop-favicon.svg','utf8')),'icona WOP locale, senza script');
 assert.ok(app.includes("'./assets/img/wop-favicon.svg'")&&app.includes('wop-app|frofficineai-lang'),'favicon WOP per entrambe le app WOP');
 assert.ok(css.includes('.sidebar .nav-launch-btn[data-profile-link^="link-wop"]{position:relative;justify-content:center;text-align:center'),'scritta WOP al centro del tasto');
+assert.ok(css.includes('.sidebar .nav-launch-btn{justify-content:center;text-align:center;padding-left:32px;padding-right:32px}'),'mobile: scritte centrate in tutti i tasti dei Collegamenti');
 console.log('Overview oggi + favicon WOP: OK');

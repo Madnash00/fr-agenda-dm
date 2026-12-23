@@ -37,6 +37,10 @@ assert.ok(html.includes('is-disabled')&&html.includes('Disattivato'),'obiettivo 
 assert.ok(html.includes('style="--p:33.3"')&&html.includes('1 / 3 OBJ'),'anello di avanzamento');
 assert.ok(html.includes('data-action-plan-close="P1">CHIUDI ACTION PLAN')&&html.includes('data-action-plan-esito="P3">ESITO')&&(html.match(/data-action-plan-pdf=/g)||[]).length===3,'tasti in fondo alla scheda');
 assert.ok(!ctx.actionPlanTableMarkup([aperto],{storeColumn:true,storeLabel:()=>'x',canClose:true,canOpen:false}).includes('data-action-plan-open'),'RM: niente APRI');
+/* 23/12/2026: ELIMINA sui piani chiusi, solo per il DM titolare. */
+{const t=(p,o)=>ctx.actionPlanTableMarkup([p],{storeColumn:true,storeLabel:()=>'x',...o}).includes('data-action-plan-delete');
+ assert.ok(t(chiuso,{canClose:true}),'DM: ELIMINA sul piano chiuso');assert.ok(!t(aperto,{canClose:true}),'piano aperto: si elimina da APRI, come prima');
+ assert.ok(!t(chiuso,{}),'negozio e RM: niente ELIMINA');assert.ok(!t({...chiuso,admin_id:'ALTRO'},{canClose:true}),'piano di un altro DM: niente ELIMINA');}
 /* riepilogo e filtri */
 const sum=ctx.actionPlanRecapSummary([aperto,scaduto,chiuso]);
 assert.ok(/is-open"><span>In corso<\/span><strong>1</.test(sum)&&/is-due"><span>Da chiudere<\/span><strong>1</.test(sum)&&/is-alert"><span>Alert scaduti<\/span><strong>1</.test(sum)&&/is-closed"><span>Chiusi<\/span><strong>1</.test(sum),'riepilogo per stato');
