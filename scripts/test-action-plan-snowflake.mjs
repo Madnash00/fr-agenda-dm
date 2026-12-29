@@ -40,7 +40,7 @@ assert.ok(app.includes('<select id="apFraction" required>')&&app.includes("['Q1'
 // --- valori per STEP 04, PDF e copia nel piano ---
 const D={as_of:'2026-12-27',year:2026,season:{label:'AI26',prev:'AI25'},perf:{YTD:X,'2025Q4':X,'2024Q1':X},stock:[['ABB','JEANS',40,50,100,100],['ACC','BORSE',0,0,5,5]],
  clients:{N:[[60,50,6000,6000],[50,40,5000,5000]],F:[[300,100,30000,30000],[280,100,28000,28000]],G:[[10,0,500,500],[20,0,900,900]]},
- team:{available:true,has_codes:true,through_month:2,rows:[{name:'<b>ROSSI',role:'SM',level:'',hours:100,active_months:2,sales:12000,sales_ytd:14000},{name:'BIANCHI',role:'',level:'',hours:100,active_months:1,sales:8000,sales_ytd:9000}],other_sales:0,district_sph:90},
+ team:{available:true,has_codes:true,year:2026,through_month:2,rows:[{name:'<b>ROSSI',role:'SALES ADVISOR',level:'4',hours:100,active_months:2,sales:12000,tickets:120,pieces:240,multi:60},{name:'BIANCHI',role:'',hours:100,active_months:1,sales:8000,tickets:100,pieces:150,multi:30},{name:'NERI',role:'',hours:0,active_months:0,sales:null,tickets:null,pieces:null,multi:null}],store_sales:21000,matched_sales:20000,tablet_sales:400,district:{n:2,sales:90000,tickets:900,pieces:1800,multi:450,hours:1000}},
  district:{name:'DM UNO',n:3,cn:2,p:{YTD:DX,'2025Q4':DX},s:{'ABB|JEANS':[120,100,200,200]},c:{N:[[120,100,1,1],[100,80,1,1]],F:[[600,200,1,1],[560,200,1,1]],G:[[20,0,1,1],[40,0,1,1]]}}};
 ctx.setState({plan:null,saved:{},frozen:null,comments:{perf:'Più ingressi “ma” CR giù 👍',centro:' '},tab:'perf',data:D,store:'S1',status:'ready',message:''});
 ctx.apdSync();
@@ -55,7 +55,14 @@ assert.deepEqual(J(ctx.apdSavedComments(premise)),[['PERFORMANCE','Più ingressi
 // --- tabelle ---
 const [tt,th]=ctx.apdTeamHtml(D);assert.ok(tt.includes('1 su 2')&&th.includes('&lt;b>ROSSI')&&!th.includes('<b>ROSSI')&&th.includes('1,20')&&th.includes('0,80'),'indice di resa e nomi protetti');
 assert.ok(ctx.apdTeamHtml({...D,team:{available:false}})[1].includes('ORE PERSONALE'),'ore mancanti: istruzione chiara');
-assert.ok(ctx.apdTeamHtml({...D,team:{...D.team,has_codes:false,rows:D.team.rows.map(r=>({...r,sales:null,sales_ytd:null}))}})[1].includes('nuova importazione'));
+assert.ok(ctx.apdTeamHtml({...D,team:{...D.team,has_codes:false,rows:D.team.rows.map(r=>({...r,sales:null}))}})[1].includes('non riconducibili'));
+assert.ok(!th.includes('· 4')&&th.includes('SALES ADVISOR')&&th.includes('1 gennaio – 28 febbraio 2026')&&!/sales_ytd|al 28\/12/.test(th),'niente livello, periodo di riferimento dichiarato, nessun dato oltre il mese importato');
+assert.ok(['2,00','50,00 €','100,00 €','50,0%'].every(x=>th.includes(x)),'UPT, ASP, ATV e MS per venditrice');assert.ok(th.includes('95,2%')&&th.includes('Senza venduto')&&!/NaN|undefined/.test(th),'copertura dichiarata');
+assert.ok(!/NaN|undefined/.test(ctx.apdTeamHtml({...D,team:{available:true,has_codes:true,through_month:11,rows:[{name:'X',role:'SA',level:'4',hours:10,active_months:2,sales:100,sales_ytd:120}],district_sph:90}})[1]),'copie salvate con la versione precedente leggibili');
+{const sv=ctx.apdStockHtml({...D,stock:[['ABB','JEANS',40,30,100,60,3000,2000],['ACC','BORSE',10,10,20,20,1000,2000]]})[1];assert.ok(sv.includes('75,0%')&&sv.includes('+25,0 pp')&&sv.includes('3.000 €')&&sv.includes('4.000 €'),'peso economico del venduto con delta vs AP')}
+{const mk=v=>({value:v,l:{},addEventListener(k,f){this.l[k]=f},dispatchEvent(){}}),old={f:els.apFraction,y:els.apYear};const f=els.apFraction=mk('Q4'),y=els.apYear=mk('2026'),e=els.apEndDate=mk('');ctx.Event=class{};
+ ctx.apdWireEndDate(null);assert.equal(e.value,'2026-12-31');f.value='Q1';f.l.change();y.value='2027';y.l.input();assert.equal(e.value,'2027-03-31');e.value='2027-04-05';y.l.input();assert.equal(e.value,'2027-04-05','data modificata a mano rispettata');f.value='Q2';f.l.change();assert.equal(e.value,'2027-06-30');
+ e.value='2026-11-30';ctx.apdWireEndDate({plan_id:'P'});assert.equal(e.value,'2026-11-30','piano esistente: data invariata');els.apFraction=old.f;els.apYear=old.y;delete els.apEndDate}
 const [st,sh]=ctx.apdStockHtml(D);assert.ok(sh.includes('40,0%')&&sh.includes('60,0%')&&sh.includes('TOT ABBIGLIAMENTO')&&st.includes('Jeans')&&st.includes('−20,0 pp'));
 const ch=ctx.apdClientiHtml(D)[1];assert.ok(ch.includes('83,3%')&&ch.includes('3,00')&&!/NaN|undefined/.test(ch+sh+th),'50/(50+10); 300 scontrini su 100 clienti');
 const ph=ctx.apdPerfTable(X,DX,'DM UNO');assert.ok(/Mark down[\s\S]*?is-down/.test(ph),'mark down in aumento = sfavorevole');
