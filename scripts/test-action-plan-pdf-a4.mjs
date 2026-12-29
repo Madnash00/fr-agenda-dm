@@ -65,3 +65,14 @@ assert.ok(!heavy.includes('NaN')&&!heavy.includes('Infinity'),'Coordinate PDF va
  for(const t of ['(CHIUSO 02/11/2026)','(AC UPT)','(TARGET)','(CONSOLIDATO)','(1,9 pz)','(Oltre l','(CHECK 10/10/2026)','(Total look pronti)','(Ultimo alert 20/10/2026)','(ESITO','(Note DM: Ottimo lavoro)','(Book foto look del negozio *)'])assert.ok(src.includes(t),'PDF chiuso: manca '+t);
  assert.ok(src.includes('/Count 1'),'Sempre una pagina');}
 console.log('PASS: PDF A4 verticale 1 pagina: stato, date, avanzamento, grafici YTD e periodo, analisi, obiettivi con KPI, target ed esito, azioni e strumenti, CHECK, alert ed esito finale');
+/* 29/12/2026: con i report Snowflake il PDF disegna lo stesso ponte dell'app, da INCASSO AP a INCASSO AC. */
+{
+ const vb={...v,sales:100000,salesD:-1,bridge:[['INGRESSI',5000],['CR',-8000],['UPT',1500],['ASP',1000],['ALTRO',-510]]};
+ const plan=x=>({...base,premise:'Analisi\n[APYTD1:'+b64(JSON.stringify(x))+']',objectives:[objective(1)]});
+ const src=inspect(plan({...vb,period:vb})),n=t=>src.split(t).length-1;
+ assert.equal(n('(INCASSO)'),4,'Due totali per grafico');assert.equal(n('(101.010)'),2,'INCASSO AP');assert.equal(n('(100.000)'),2,'INCASSO AC');
+ for(const t of ['(+5.000)','(-8.000)','(+1.500)','(+1.000)','(-510)'])assert.equal(n(t),2,'Leva '+t);
+ const i=['(INGRESSI)','(CR)','(UPT)','(ASP)','(ALTRO)'].map(t=>src.indexOf(t));assert.deepEqual([...i].sort((a,b)=>a-b),i,'Ordine delle leve');
+ assert.ok(src.includes('[1.6 1.4] 0 d')&&src.includes('Leva che pesa di pi')&&!/NaN|Infinity|undefined/.test(src));
+ assert.ok(inspect(plan({...v,period:v})).includes('Scenari indipendenti'),'I vecchi piani manuali tengono il loro grafico');
+}

@@ -2777,17 +2777,40 @@ function buildActionPlanPdfBytes(plan){
  /* --- corpo (scalato per stare nella pagina) --- */
  const bodyTop=stripTop+stripH+10,footTop=H-26,available=footTop-6-bodyTop;
  const previous=apYtdPrevious(plan.premise)||{},period=previous.period&&typeof previous.period==='object'?previous.period:null;
+ /* Lo stesso ponte dell'app: INCASSO AP, le leve una dopo l'altra, INCASSO AC. Stessa scala e stessi colori. */
+ const hasBridge=v=>Array.isArray(v?.bridge)&&v.bridge.length>0,chartH=hasBridge(previous)||hasBridge(period)?186:122;
+ function bridge(x,top,w,values,salesAP){
+  const ac=Number(values.sales),lev=values.bridge.map(([l,v])=>({l:String(l),v:Number(v)||0})),ap=Number(salesAP),delta=ac-ap,th=n=>Math.round(n).toLocaleString('it-IT',{useGrouping:'always'}),sgn=n=>(Math.round(n)>0?'+':'')+th(n),pc=(delta>0?'+':'')+(delta/ap*100).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+  const UP=[63,148,100],DOWN=[207,74,63],TOT=[84,100,111],ALT=[179,188,195],UPT=[34,101,64],DOWNT=[163,32,22];
+  text(x+8,top+46,7,'Dove abbiamo guadagnato e perso incasso','F2',INK);textR(x+w-8,top+45,8.2,sgn(delta)+' EUR '+pc,'F2',delta>=0?UPT:DOWNT);
+  let run=ap;const steps=[{l:'AP',tot:ap},...lev.map(z=>{const from=run;run+=z.v;return {...z,from,to:run}}),{l:'AC',tot:ac}];
+  const all=steps.flatMap(q=>q.tot!==undefined?[q.tot]:[q.from,q.to]),mx=Math.max(...all),mn=Math.min(...all),sp=Math.max(mx-mn,mx*.02),lo=Math.max(0,mn-sp*.55),hi=mx+sp*.22;
+  const plotTop=top+59,plotH=88,base=plotTop+plotH,step=(w-12)/steps.length,bw=step*.72,yOf=v=>base-(v-lo)/(hi-lo)*plotH;
+  const main=lev.filter(z=>z.l!=='ALTRO').sort((a,b)=>a.v-b.v),worst=main[0],best=main[main.length-1];
+  steps.forEach((q,i)=>{const cx=x+6+step*(i+.5),bx=cx-bw/2;
+   if(q.tot!==undefined){const y=yOf(q.tot);rect(bx,y,bw,base-y,TOT,null,1.6);textC(cx,y-8.4,6.4,th(q.tot),'F2',INK);textC(cx,base+4,5.8,'INCASSO','F2',MUTED);textC(cx,base+11,5.8,q.l,'F2',MUTED);return}
+   if(q===steps[1+lev.indexOf(lev.find(z=>z.l===worst?.l))])rect(cx-step/2+1,plotTop-2,step-2,plotH+2,[246,248,249],null,2);
+   const y=yOf(Math.max(q.from,q.to)),hh=Math.max(.9,Math.abs(yOf(q.from)-yOf(q.to))),alt=q.l==='ALTRO';
+   rect(bx,y,bw,hh,alt?ALT:q.v>=0?UP:DOWN,null,Math.min(1.6,hh/2));
+   if(alt&&hh>2){content.push('q '+bx.toFixed(2)+' '+(H-y-hh).toFixed(2)+' '+bw.toFixed(2)+' '+hh.toFixed(2)+' re W n');for(let k=-hh;k<bw;k+=5)line(bx+k,y+hh,bx+k+hh,y,[141,153,162],2);content.push('Q')}
+   textC(cx,y-8.4,6.4,sgn(q.v),'F2',alt&&!q.v?MUTED:q.v>=0?UPT:DOWNT);textC(cx,base+4,5.8,q.l,'F2',MUTED)});
+  /* raccordi tratteggiati fra una barra e la successiva */
+  content.push('[1.6 1.4] 0 d');steps.slice(1).forEach((q,i)=>{const lv=q.tot!==undefined?steps[i].to:q.from,c0=x+6+step*(i+.5),c1=c0+step;if(Number.isFinite(lv))line(c0+bw/2,yOf(lv),c1-bw/2,yOf(lv),[169,180,188],.6)});content.push('[] 0 d');
+  const say=(worst?.v<0?'Leva che pesa di più: '+worst.l+' '+sgn(worst.v)+' EUR':'Tutte le leve sono in crescita')+(best?.v>0?'  ·  '+(worst.v<0?'sostiene':'la più forte')+': '+best.l+' '+sgn(best.v)+' EUR':'');
+  text(x+8,top+170,6.4,fit(say,w-16,6.4,true),'F2',INK);text(x+8,top+178.5,5.2,fit('Valori in EUR. L’asse parte sopra lo zero. ALTRO = gift card, acconti, sartoria, loyalty.',w-16,5.2,false),'F1',MUTED);
+ }
  function chart(x,top,w,title,values){
-  const h=122,d=values?apYtdCalculate(values):null;
+  const h=chartH,d=values?apYtdCalculate(values):null;
   rect(x,top,w,h,WHITE,LINE,5);rect(x,top,w,17,ROSE_SOFT,null,5);rect(x,top+10,w,7,ROSE_SOFT);text(x+8,top+5,7.4,title,'F2',ROSE);
   if(!d){text(x+8,top+30,7.5,'Dati KPI non disponibili','F1',MUTED);return h}
   text(x+8,top+23,7,'INCASSATO AC: '+money(values.sales),'F2',INK);textR(x+w-8,top+23,7,'AP: '+money(d.salesAP),'F1',MUTED);
   text(x+8,top+34,6.5,'CR '+num(values.cr)+'%   UPT '+num(values.upt,2)+'   ASP '+num(values.asp,2)+' EUR   ATV '+num(values.atv,2)+' EUR   MS '+num(values.ms)+'%','F1',MUTED);
-  const vals=Array.isArray(values.bridge)&&values.bridge.length?[['INCASSATO',values.sales-d.salesAP],...values.bridge]:d.impacts||[],plotTop=top+44,barH=22,base=plotTop+barH,step=(w-16)/Math.max(1,vals.length),den=Math.max(1,...vals.map(z=>Math.abs(z[1])||0));
+  if(hasBridge(values)){bridge(x,top,w,values,d.salesAP);return h}
+  const vals=d.impacts||[],plotTop=top+44,barH=22,base=plotTop+barH,step=(w-16)/Math.max(1,vals.length),den=Math.max(1,...vals.map(z=>Math.abs(z[1])||0));
   line(x+8,base,x+w-8,base,[170,176,181],.6);
   vals.forEach(([label,val],i)=>{const cx=x+8+step*(i+.5),m=Math.min(barH-2,(Math.abs(val)||0)/den*(barH-2));if(val)rect(cx-5,val>0?base-m:base,10,Math.max(.8,m),val>0?GREEN:RED,null,1.2);
    textC(cx,base+barH+3,5.4,label==='INCASSATO'?'INCASSO':label,'F2',MUTED);textC(cx,base+barH+10.5,5.6,(val>0?'+':'')+num(val/1000,1)+'k',val<0?'F2':'F2',val<0?RED:GREEN)});
-  text(x+8,top+h-10,5.4,Array.isArray(values.bridge)&&values.bridge.length?'Contributo di ogni leva alla differenza di incasso vs AP (k EUR): la somma da il totale.':'Impatto economico del delta KPI vs AP (k EUR). Scenari indipendenti, non sommabili.','F1',MUTED);
+  text(x+8,top+h-10,5.4,'Impatto economico del delta KPI vs AP (k EUR). Scenari indipendenti, non sommabili.','F1',MUTED);
   return h;
  }
  function objCard(o,i,w){
@@ -2838,12 +2861,12 @@ function buildActionPlanPdfBytes(plan){
  const esitoLines=hasEsito?[...(closeNote?apPdfWrap('Note DM: '+closeNote,usable-18,7.4,false):[]),...(storeNote?apPdfWrap('Note negozio: '+storeNote,usable-18,7.4,false):[])]:[];
  const esitoH=hasEsito?24+Math.max(1,esitoLines.length)*9.4:0;
  const objectivesH=16+(rows.length?rows.reduce((n,r)=>n+Math.max(...r.map(c=>c.height))+gap,0):24);
- const bodyH=122+10+analysisH+10+objectivesH+(hasEsito?esitoH+6:0);
+ const bodyH=chartH+10+analysisH+10+objectivesH+(hasEsito?esitoH+6:0);
  const scale=Math.min(1,available/bodyH);
  content.push('q');
  if(scale<.999)content.push(scale.toFixed(5)+' 0 0 '+scale.toFixed(5)+' '+(M*(1-scale)).toFixed(3)+' '+((H-bodyTop)*(1-scale)).toFixed(3)+' cm');
  let top=bodyTop;const half=(usable-9)/2;
- chart(M,top,half,(typeof apdYtdLabel==='function'&&apdYtdLabel(previous?.apd?.data))||'YTD · DA INIZIO ANNO',previous&&Object.keys(previous).length?previous:null);chart(M+half+9,top,half,'PERIODO ACTION PLAN · CONFRONTO AP',period);top+=122+10;
+ chart(M,top,half,(typeof apdYtdLabel==='function'&&apdYtdLabel(previous?.apd?.data))||'YTD · DA INIZIO ANNO',previous&&Object.keys(previous).length?previous:null);chart(M+half+9,top,half,'PERIODO ACTION PLAN · CONFRONTO AP',period);top+=chartH+10;
  rect(M,top,usable,analysisH,SOFT,LINE,5);text(M+9,top+6,7.2,'ANALISI','F2',ROSE);premiseLines.forEach((l,k)=>text(M+9,top+18+k*9.8,7.8,l,'F1',INK));if(commentLines.length){const ct=top+18+premiseLines.length*9.8+3;text(M+9,ct,6.4,'COMMENTI ALLA PRE-ANALISI','F2',MUTED);commentLines.forEach((l,k)=>text(M+9,ct+11+k*9.1,7.2,l,'F1',INK))}top+=analysisH+10;
  text(M,top,8.4,'OBIETTIVI, AZIONI E MONITORAGGIO','F2',BLUE);line(M,top+12,W-M,top+12,LINE,.6);top+=16;
  if(!rows.length){rect(M,top,usable,20,SOFT,LINE,4);text(M+9,top+6,7.6,'Nessun obiettivo inserito.','F1',MUTED);top+=24}
