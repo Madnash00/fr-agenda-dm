@@ -85,6 +85,20 @@ ctx.apdInit({plan_id:'P',closed:true},back);assert.equal(ctx.S().status,'frozen'
  reply.S1.year=2027;ctx.apdInit({plan_id:'P',store_id:'S1',period_year:2026,period_fraction:'H2'},{...legacy,period:legacy});await ctx.apdLoad('S1');assert.equal(ctx.S().status,'legacy');assert.equal(ctx.apdSnapshot().sales,1000);els.apFraction.value='Q4';
  assert.ok(!ctx.apdTeamHtml({...D,team:{...D.team,through_month:'z',rows:D.team.rows.map(r=>({...r,active_months:'<img src=x onerror=1>'}))}})[1].includes('<img'),'copia manomessa: nessun codice eseguibile');}
 
+// --- gennaio: piano in preparazione sull'anno precedente intero, piano salvato sullo YTD del nuovo anno ---
+{const Y2={g:[2,2],k:X.k.map(r=>r.map(v=>v/50))},jan={...D,available:true,as_of:'2027-01-10',year:2027,perf:{YTD:Y2,FY:X,'2026Q1':X},clients:{},district:{...D.district,p:{YTD:DX,FY:DX}},prev:{year:2026,as_of:'2026-12-31',clients:D.clients,team:D.team,district_clients:D.district.c,cn:2}};
+ ctx.window.agendaCloudApi={request:async()=>jan};els.apFraction.value='Q1';els.apYear.value='2027';
+ ctx.apdInit(null,{});await ctx.apdLoad('S1');let r=ctx.apdSectionHtml('perf').html;assert.ok(r.includes('ANNO 2026 VS 2025')&&r.includes('31/12/2026')&&r.includes('appena iniziato'));assert.equal(ctx.apdSnapshot().sales,99000);
+ assert.ok(ctx.apdSectionHtml('stock').html.includes('10/01/2027'),'lo stock resta alla data reale');
+ const sv=J(ctx.apYtdPrevious('x\n[APYTD1:'+ctx.apdEncode(ctx.apdSnapshot())+']'));assert.deepEqual(sv.apd.base,{y:2026,inc:99000,d:-2});assert.equal(sv.apd.data.full,2026);
+ const pl={plan_id:'P',store_id:'S1',period_year:2027,period_fraction:'Q1'};
+ ctx.apdInit({...pl,is_draft:true},sv);await ctx.apdLoad('S1');assert.equal(ctx.S().data.full,2026,'bozza: ancora anno intero');
+ ctx.apdInit(pl,sv);await ctx.apdLoad('S1');r=ctx.apdSectionHtml('perf').html;assert.equal(ctx.S().data.full,undefined);assert.equal(ctx.apdSnapshot().sales,1980,'piano salvato: YTD 2027');assert.ok(r.includes('nato sui numeri 2026')&&r.includes('99.000')&&r.includes('PERFORMANCE YTD'));
+ assert.deepEqual(J(ctx.apdSnapshot()).apd.base,{y:2026,inc:99000,d:-2},'la base resta anche nei salvataggi successivi');
+ ctx.apdInit({...pl,closed:true},sv);assert.ok(ctx.apdSectionHtml('perf').html.includes('ANNO 2026 VS 2025'),'piano chiuso: etichetta coerente con i numeri');
+ const nuovo={...jan,perf:{YTD:Y2}};assert.equal(ctx.apdYearView(nuovo),nuovo,'negozio aperto nel nuovo anno: resta lo YTD');
+ els.apFraction.value='Q4';els.apYear.value='2026';}
+
 // --- collegamenti ---
 assert.ok(html.includes('id="apDataRefreshBtn"')&&mod.includes("typeof isSuperAdmin==='function'&&isSuperAdmin()"),'AGGIORNA DATI solo per ADMIN');
 assert.ok(mod.includes("/^https:\\/\\/claude\\.ai\\//.test(url)"),'si apre solo la pagina dati ufficiale');

@@ -130,7 +130,7 @@ function apdValues(x){
 function apdFill(prefix,v){AP_YTD_DEF.forEach(([k])=>{const el=apdHost(prefix+k);if(el)el.value=v&&apdOk(v[k])?String(Math.round(v[k]*1e4)/1e4).replace('.',','):''})}
 function apdInit(plan,saved){
  const s=saved?.apd&&typeof saved.apd==='object'?saved.apd:null;
- apdState={seq:0,plan,saved:saved||{},frozen:s?.data||null,comments:{...(s?.comments||{})},tab:'perf',data:null,store:'',status:'idle',message:''};
+ apdState={seq:0,plan,saved:saved||{},frozen:s?.data||null,comments:{...(s?.comments||{})},base:s?.base||null,tab:'perf',data:null,store:'',status:'idle',message:''};
  apdState.byStore={};
  if(plan?.closed&&(apdState.frozen||!s||apdLegacy())){apdState.data=apdState.frozen;apdState.status=apdState.frozen?'frozen':'legacy'}
  apdFill('apy-',saved);apdFill('app-',saved?.period);
@@ -145,10 +145,24 @@ async function apdLoad(storeId,force){
   /* Piano dell'anno scorso riaperto dopo Capodanno: restano i numeri salvati, non i primi giorni del nuovo anno. */
   if(d?.available&&st.frozen&&String(st.plan?.store_id)===st.store&&Number(st.plan?.period_year)<Number(d.year)&&Number(String(st.frozen.as_of).slice(0,4))<Number(d.year)){st.data=st.frozen;st.status='frozen'}
   else if(d?.available&&!st.frozen&&apdLegacy()&&String(st.plan?.store_id)===st.store&&Number(st.plan?.period_year)<Number(d.year))st.status='legacy';
-  else if(d?.available){st.data=d;st.status='ready'}else{st.status='missing';st.message=d?.reason==='STORE_NOT_FOUND'?'Il negozio non è ancora presente nei dati aziendali: succede per le aperture recenti.':'I dati non sono ancora stati caricati.'}
+  else if(d?.available){st.data=!st.plan?.plan_id||st.plan.is_draft?apdYearView(d):d;st.status='ready'}else{st.status='missing';st.message=d?.reason==='STORE_NOT_FOUND'?'Il negozio non è ancora presente nei dati aziendali: succede per le aperture recenti.':'I dati non sono ancora stati caricati.'}
  }catch(e){if(st!==apdState||seq!==st.seq)return;st.status='missing';st.message=e?.code==='UNKNOWN_ACTION'?'Il servizio dati è in aggiornamento.':(e?.message||'Dati non raggiungibili.')}
  if(st.status==='missing'&&st.frozen&&String(st.plan?.store_id)===st.store){st.data=st.frozen;st.status='frozen'}
  apdSync();apdRender();
+}
+/* GENNAIO: finche' il piano e' in preparazione l'analisi parte dall'anno precedente intero;
+   una volta salvato segue lo YTD del nuovo anno, anche se di pochi giorni. */
+function apdYearView(d){
+ const y=d?.prev;if(!y||!apdKpi(d.perf?.FY,0))return d;const g=d.district;
+ return {...d,full:Number(y.year),live_as_of:d.as_of,as_of:y.as_of,perf:{...d.perf,YTD:d.perf.FY},clients:y.clients,team:y.team,district:g?{...g,p:{...g.p,YTD:g.p?.FY},c:y.district_clients,cn:y.cn}:null};
+}
+const apdYtdLabel=D=>D?.full?'ANNO '+Number(D.full)+' VS '+(Number(D.full)-1):'';
+/* I commenti sono stati scritti sull'anno intero: quando i numeri passano al nuovo anno la base resta indicata. */
+function apdBaseOf(D,old){const x=D?.full?D.perf?.YTD:null,a=apdKpi(x,0),b=apdKpi(x,1);return a?{y:Number(D.full),inc:Math.round(a.inc),d:b?.inc?Math.round((a.inc/b.inc-1)*1000)/10:null}:old||undefined}
+function apdYearNote(){
+ const st=apdState,D=st.data,b=st.base;
+ if(D?.full)return '<p class="apd-year"><b>Si parte dall’anno '+Number(D.full)+' completo</b>'+(st.plan?.plan_id&&!st.plan.is_draft?'.':', perché il '+(Number(D.full)+1)+' è appena iniziato. Salvato il piano, qui seguirai lo YTD '+(Number(D.full)+1)+'.')+'</p>';
+ return b&&D&&apdOk(b.inc)?'<p class="apd-year"><b>Il piano è nato sui numeri '+Number(b.y)+'</b>: incassato '+apdFmt.eur(b.inc)+(apdOk(b.d)?' ('+apdDeltaTxt(Number(b.d))+' vs '+(Number(b.y)-1)+')':'')+'. I COMMENTI si riferiscono a quella base; qui sotto l’anno in corso.</p>':'';
 }
 /* Il periodo scritto a mano nei vecchi piani (anche H1, H2) resta finche' non si cambia negozio o periodo. */
 function apdOwnPeriod(){const st=apdState,pl=st?.plan,v=st?.saved?.period;return pl?.plan_id&&v&&(!st.store||String(pl.store_id)===st.store)&&String(apdHost('apFraction')?.value||'')===String(pl.period_fraction||'')&&Number(apdHost('apYear')?.value)===Number(pl.period_year)&&AP_YTD_DEF.every(([k])=>apdOk(v[k]))?v:null}
@@ -164,7 +178,7 @@ function apdStatusHtml(){
  if(st.status==='missing')return '<div class="apd-empty"><b>Dati non disponibili.</b> '+esc(st.message)+'<br>Puoi comunque scrivere i commenti e proseguire. <button type="button" class="btn small" data-apd-retry>RIPROVA</button></div>';
  return '';
 }
-const apdAsOf=()=>{const st=apdState,d=st.data;return d?.as_of?'<span class="apd-asof">Dati al '+esc(fmtDmy(d.as_of))+(st.status==='frozen'?' · copia salvata nel piano':' · aggiornati ogni lunedì')+'</span>':''};
+const apdAsOf=live=>{const st=apdState,d=st.data;return d?.as_of?'<span class="apd-asof">Dati al '+esc(fmtDmy(live&&d.live_as_of||d.as_of))+(st.status==='frozen'?' · copia salvata nel piano':' · aggiornati ogni lunedì')+'</span>':''};
 function apdCommentHtml(k){const s=APD_SECTIONS.find(x=>x.k===k),ro=!!apdState.plan?.closed;return '<label class="apd-comment"><span>'+(k==='centro'?'INFO SUL CENTRO COMMERCIALE':'COMMENTI')+'</span><textarea data-apd-comment="'+k+'" rows="'+(k==='centro'?7:3)+'" maxlength="1500" placeholder="'+esc(s.q)+'"'+(ro?' disabled':'')+'>'+esc(apdState.comments[k]||'')+'</textarea></label>'}
 function apdLegacyHtml(v){const c=v?apYtdCalculate(v):null;return c?'<p class="apd-warn">Valori inseriti a mano quando il piano è stato compilato.</p>'+apYtdImpactChart(c)+apYtdRecapHtml(v,c):'<div class="apd-empty">Nessun dato salvato per questo piano.</div>'}
 function apdSectionHtml(k){
@@ -172,9 +186,9 @@ function apdSectionHtml(k){
  if(k==='centro')body='<p class="apd-lead">Cosa sta succedendo intorno al negozio? Bastano poche righe.</p>';
  else if(st.status==='legacy')body=k==='perf'?apdLegacyHtml(apdLegacy()):'<div class="apd-empty">Report non presente nei piani compilati prima del 29/12/2026.</div>';
  else if(!D)body=apdStatusHtml();
- else if(k==='perf'){const x=D.perf?.YTD;if(!apdKpi(x,0))body='<div class="apd-empty">Nessuna vendita registrata da inizio anno.</div>';else{bridge=apdBridge(x);take=apdPerfTakeaway(bridge);body=apdPerfTable(x,D.district?.p?.YTD,D.district?.name)+'<p class="apd-note">Da inizio anno a pari giorni: stessi giorni della settimana, solo quelli in cui il negozio era aperto in entrambi gli anni. Media distretto sui negozi confrontabili; ore dai turni pianificati.</p>'+apdBridgeHtml(bridge,'ytd')}}
+ else if(k==='perf'){const x=D.perf?.YTD;if(!apdKpi(x,0))body='<div class="apd-empty">Nessuna vendita registrata da inizio anno.</div>';else{bridge=apdBridge(x);take=apdPerfTakeaway(bridge);body=apdPerfTable(x,D.district?.p?.YTD,D.district?.name)+'<p class="apd-note">'+(D.full?'Anno intero':'Da inizio anno')+' a pari giorni: stessi giorni della settimana, solo quelli in cui il negozio era aperto in entrambi gli anni. Media distretto sui negozi confrontabili; ore dai turni pianificati.</p>'+apdBridgeHtml(bridge,'ytd')}}
  else [take,body]=(k==='team'?apdTeamHtml:k==='stock'?apdStockHtml:apdClientiHtml)(D);
- return {bridge,html:'<section class="apd-card"><header><h4>'+s.h+'</h4>'+(k==='centro'?'':apdAsOf())+'</header>'+(take?'<p class="apd-take">'+take+'</p>':'')+body+apdCommentHtml(k)+'</section>'};
+ return {bridge,html:'<section class="apd-card"><header><h4>'+(D?.full?s.h.replace('YTD','· '+apdYtdLabel(D)):s.h)+'</h4>'+(k==='centro'?'':apdAsOf(k==='stock'))+'</header>'+(k==='centro'||k==='stock'?'':apdYearNote())+(take?'<p class="apd-take">'+take+'</p>':'')+body+apdCommentHtml(k)+'</section>'};
 }
 function apdBind(host,b){
  host.querySelectorAll('[data-apd-comment]').forEach(t=>t.oninput=()=>{apdState.comments[t.dataset.apdComment]=t.value;document.querySelectorAll('[data-apd-tab="'+t.dataset.apdComment+'"]').forEach(x=>x.classList.toggle('has-comment',!!t.value.trim()))});
@@ -197,8 +211,8 @@ function apdRenderPeriod(){
  else if(!D)body=apdStatusHtml();
  else if(!apdKpi(x,0))body='<div class="apd-empty">Il negozio non ha vendite in '+p.q+'/'+(p.y-1)+'.</div>';
  else{const end=(p.y-1)+'-'+['03-31','06-30','09-30','12-31'][Number(p.q[1])-1];
-  body=(D.as_of<end?'<p class="apd-warn">'+p.q+'/'+(p.y-1)+' è ancora in corso: dati fino al '+esc(fmtDmy(D.as_of))+'.</p>':'')+(b?'<p class="apd-take">'+apdPerfTakeaway(b)+'</p>':'')+apdPerfTable(x,D.district?.p?.[p.key],D.district?.name)+'<p class="apd-note">AC = '+p.q+'/'+(p.y-1)+', AP = '+p.q+'/'+(p.y-2)+', a pari giorni.</p>'+apdBridgeHtml(b,'period')}
- host.innerHTML='<section class="apd-card"><header><h4>'+(p?p.q+'/'+(p.y-1)+' vs '+p.q+'/'+(p.y-2):'PERIODO AP')+'</h4>'+apdAsOf()+'</header>'+body+'</section>';apdBind(host,b);
+  body=((D.live_as_of||D.as_of)<end?'<p class="apd-warn">'+p.q+'/'+(p.y-1)+' è ancora in corso: dati fino al '+esc(fmtDmy(D.live_as_of||D.as_of))+'.</p>':'')+(b?'<p class="apd-take">'+apdPerfTakeaway(b)+'</p>':'')+apdPerfTable(x,D.district?.p?.[p.key],D.district?.name)+'<p class="apd-note">AC = '+p.q+'/'+(p.y-1)+', AP = '+p.q+'/'+(p.y-2)+', a pari giorni.</p>'+apdBridgeHtml(b,'period')}
+ host.innerHTML='<section class="apd-card"><header><h4>'+(p?p.q+'/'+(p.y-1)+' vs '+p.q+'/'+(p.y-2):'PERIODO AP')+'</h4>'+apdAsOf(true)+'</header>'+body+'</section>';apdBind(host,b);
 }
 function apdRender(){apdRenderYtd();apdRenderPeriod();if(typeof apYtdReviewCharts==='function')apYtdReviewCharts()}
 /* Un passo avanti nelle 5 sezioni; true quando sono finite. */
@@ -210,7 +224,7 @@ function apdSnapshot(){
  const st=apdState;if(!st)return {};const p=apdPeriodKey(),D=apdSaved(),pick=o=>{const r={};if(o?.YTD)r.YTD=o.YTD;if(p&&o?.[p.key])r[p.key]=o[p.key];return r},bv=b=>b?b.levers.map(l=>[l.l,Math.round(l.v)]):undefined;
  const nums=prefix=>Object.fromEntries(Object.entries(apYtdRead(prefix)).map(([k,v])=>[k,Number.isFinite(v)?v:null]));
  const comments=Object.fromEntries(APD_SECTIONS.map(s=>[s.k,String(st.comments[s.k]||'').trim().slice(0,1500)]).filter(x=>x[1]));
- return {...nums('apy-'),bridge:bv(apdBridgeOf('apy-')),period:{...nums('app-'),bridge:bv(apdBridgeOf('app-'))},apd:{v:1,comments,data:D?{as_of:D.as_of,season:D.season,perf:pick(D.perf),stock:D.stock,clients:D.clients,team:D.team,district:D.district?{name:D.district.name,cn:D.district.cn,p:pick(D.district.p),s:D.district.s,c:D.district.c}:null}:null}};
+ return {...nums('apy-'),bridge:bv(apdBridgeOf('apy-')),period:{...nums('app-'),bridge:bv(apdBridgeOf('app-'))},apd:{v:1,comments,base:apdBaseOf(D,st.base),data:D?{as_of:D.as_of,full:D.full,live_as_of:D.live_as_of,season:D.season,perf:pick(D.perf),stock:D.stock,clients:D.clients,team:D.team,district:D.district?{name:D.district.name,cn:D.district.cn,p:pick(D.district.p),s:D.district.s,c:D.district.c}:null}:null}};
 }
 /* btoa accetta solo caratteri semplici: accenti ed emoji dei commenti diventano \uXXXX. */
 function apdEncode(o){return btoa(JSON.stringify(o).replace(/[\u007f-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')))}

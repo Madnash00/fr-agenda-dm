@@ -3435,7 +3435,8 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .apd-table .apd-d{font-weight:700}.apd-table .apd-d.is-up{background:#e8f4ec;color:#226540}.apd-table .apd-d.is-down{background:#fdecec;color:#a32016}
 .apd-table tfoot th,.apd-table tfoot td,.apd-table .is-tot>*{font-weight:800;border-top:1px solid #dce3e8}.apd-table tfoot .apd-dist>*{font-weight:600;color:#68747f}
 #actionPlanForm .apd-note{font-size:11.5px;line-height:1.45;color:#68747f;margin:8px 0 0}
-#actionPlanForm .apd-warn{font-size:12.5px;line-height:1.45;color:#7a4a00;background:#fff6e3;border-radius:10px;padding:9px 12px;margin:8px 0}
+#actionPlanForm .apd-year{margin:0 0 10px;padding:10px 12px;border:1px solid #d9e0e6;border-radius:9px;background:#f6f8fa;font-size:12.5px;line-height:1.45}
+.apd-warn{font-size:12.5px;line-height:1.45;color:#7a4a00;background:#fff6e3;border-radius:10px;padding:9px 12px;margin:8px 0}
 .apd-empty{padding:22px 16px;text-align:center;color:#55616c;background:#f8fafb;border-radius:10px;font-size:13px;line-height:1.6}.apd-empty .btn{margin-top:8px}
 .apd-skeleton{display:grid;gap:10px}.apd-skeleton i{height:44px;border-radius:10px;background:linear-gradient(90deg,#eef1f4 25%,#f8fafb 50%,#eef1f4 75%);background-size:200% 100%;animation:apdShimmer 1.3s linear infinite}
 @keyframes apdShimmer{to{background-position:-200% 0}}

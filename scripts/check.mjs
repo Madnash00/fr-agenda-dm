@@ -288,7 +288,7 @@ assert.ok(app.includes('PERIODO ACTION PLAN<select id="apFraction" required>')&&
 assert.ok(app.includes("function apYtdRead(prefix='apy-')")&&app.includes("apYtdRead('app-')"),'KPI inputs remain connected');
 assert.ok(app.includes("function apYtdReviewCharts()")&&app.includes("id='ap-review-charts'"),'Final stage shows both YTD and AP charts');
 assert.ok(['PERFORMANCE','TEAM','STOCK','CLIENTI','CENTRO COMMERCIALE'].every(t=>apData.includes(t)),'I cinque report della PRE-ANALISI YTD devono esserci');
-assert.ok(apData.includes('Da inizio anno a pari giorni'),'YTD source note visible');
+assert.ok(apData.includes("'Da inizio anno')+' a pari giorni"),'YTD source note visible');
 assert.ok(app.includes('class="apy-impact-up"')&&app.includes('class="apy-impact-down"'),'Signed KPI bars use common horizontal zero line');
 assert.ok(read('assets/css/app.css').includes('#actionPlanForm .apy-review-charts')&&read('assets/css/app.css').includes('#actionPlanForm #apPremise{font-weight:400'),'Action Plan charts readable and ANALISI not bold');
 
