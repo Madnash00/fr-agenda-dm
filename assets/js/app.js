@@ -2329,7 +2329,7 @@ function apYtdRecapHtml(v,calc){
 }
 function apYtdReviewCharts(){
  const hosts=[document.getElementById('ap-review-charts'),document.getElementById('ap-objectives-charts')].filter(Boolean);if(!hosts.length)return;
- const data=[['YTD · Come sta andando l’anno?',apYtdRead()],['PERIODO ACTION PLAN · Confronto AP',apYtdRead('app-')]].map(([t,v],i)=>[t,v,apdRealVisits(apYtdCalculate(v),i?'app-':'apy-'),apdBridgeOf(i?'app-':'apy-')]);
+ const data=[[apdYtdLabel(apdSaved())||'YTD · Come sta andando l’anno?',apYtdRead()],['PERIODO ACTION PLAN · Confronto AP',apYtdRead('app-')]].map(([t,v],i)=>[t,v,apdRealVisits(apYtdCalculate(v),i?'app-':'apy-'),apdBridgeOf(i?'app-':'apy-')]);
  const charts=recap=>data.map(([title,v,calc,b])=>'<section class="apy-review-card"><h4>'+esc(title)+'</h4>'+(b?apdBridgeHtml(b,'review'):apYtdImpactChart(calc))+(recap?apYtdRecapHtml(v,calc):'')+'</section>').join('');
  hosts.forEach(host=>{host.innerHTML=charts(host.id==='ap-objectives-charts');host.querySelectorAll('.apy-review-card').forEach((card,i)=>{if(data[i][3])apdBindBridge(card,data[i][3])})});
 }
@@ -2843,7 +2843,7 @@ function buildActionPlanPdfBytes(plan){
  content.push('q');
  if(scale<.999)content.push(scale.toFixed(5)+' 0 0 '+scale.toFixed(5)+' '+(M*(1-scale)).toFixed(3)+' '+((H-bodyTop)*(1-scale)).toFixed(3)+' cm');
  let top=bodyTop;const half=(usable-9)/2;
- chart(M,top,half,'YTD · DA INIZIO ANNO',previous&&Object.keys(previous).length?previous:null);chart(M+half+9,top,half,'PERIODO ACTION PLAN · CONFRONTO AP',period);top+=122+10;
+ chart(M,top,half,(typeof apdYtdLabel==='function'&&apdYtdLabel(previous?.apd?.data))||'YTD · DA INIZIO ANNO',previous&&Object.keys(previous).length?previous:null);chart(M+half+9,top,half,'PERIODO ACTION PLAN · CONFRONTO AP',period);top+=122+10;
  rect(M,top,usable,analysisH,SOFT,LINE,5);text(M+9,top+6,7.2,'ANALISI','F2',ROSE);premiseLines.forEach((l,k)=>text(M+9,top+18+k*9.8,7.8,l,'F1',INK));if(commentLines.length){const ct=top+18+premiseLines.length*9.8+3;text(M+9,ct,6.4,'COMMENTI ALLA PRE-ANALISI','F2',MUTED);commentLines.forEach((l,k)=>text(M+9,ct+11+k*9.1,7.2,l,'F1',INK))}top+=analysisH+10;
  text(M,top,8.4,'OBIETTIVI, AZIONI E MONITORAGGIO','F2',BLUE);line(M,top+12,W-M,top+12,LINE,.6);top+=16;
  if(!rows.length){rect(M,top,usable,20,SOFT,LINE,4);text(M+9,top+6,7.6,'Nessun obiettivo inserito.','F1',MUTED);top+=24}
