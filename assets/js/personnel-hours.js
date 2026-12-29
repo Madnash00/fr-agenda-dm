@@ -46,7 +46,7 @@
   if(headerIndex<0)throw Error('Colonne MAGA, DESC, NOME, DATA, OREL e Mese mancanti nel foglio DB YTD.');
   const cols=matrix[headerIndex].map(norm);
   const codeCol=cols.indexOf('MAGA'),storeCol=cols.indexOf('DESC'),personCol=cols.indexOf('NOME');
-  const hoursCol=cols.indexOf('OREL'),monthCol=cols.indexOf('MESE'),dateCol=cols.indexOf('DATA'),statusCol=cols.indexOf('STATUS');
+  const hoursCol=cols.indexOf('OREL'),monthCol=cols.indexOf('MESE'),dateCol=cols.indexOf('DATA'),statusCol=cols.indexOf('STATUS'),cashCol=cols.indexOf('COMM');
   const monthNames=['GENNAIO','FEBBRAIO','MARZO','APRILE','MAGGIO','GIUGNO','LUGLIO','AGOSTO','SETTEMBRE','OTTOBRE','NOVEMBRE','DICEMBRE'];
   const totals=new Map(),monthsPresent=new Set(),monthsExcluded=new Set();
   for(const row of matrix.slice(headerIndex+1)){
@@ -66,9 +66,12 @@
     const raw=row[hoursCol],hours=typeof raw==='number'?raw:Number(String(raw??'').replace(',','.'));
     if(!Number.isFinite(hours))continue;
     const key=store_code.replace(/^0+/,'')+'|'+norm(employee_name);
+    /* Codice cassa (COMM): serve all'ACTION PLAN per abbinare la venditrice al fatturato di Snowflake. */
+    const cash=cashCol<0?'':String(row[cashCol]??'').trim();
     const old=totals.get(key);
+    if(old&&cash&&!old.cashier_codes.includes(cash))old.cashier_codes.push(cash);
     if(old){old.work_hours+=hours;old.monthly_hours[month]=(old.monthly_hours[month]||0)+hours;}
-    else totals.set(key,{store_name,store_code,employee_name,work_hours:hours,monthly_hours:{[month]:hours}});
+    else totals.set(key,{store_name,store_code,employee_name,work_hours:hours,monthly_hours:{[month]:hours},cashier_codes:cash?[cash]:[]});
   }
   /* 21/12/2026: si leggono tutti i mesi del file; il confronto con gli straordinari si fa alla lettura, per negozio. */
   const throughMonth=Math.max(0,...monthsPresent),expected=allowedMonths?[...allowedMonths]:Array.from({length:throughMonth},(_,i)=>i+1);

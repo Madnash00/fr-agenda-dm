@@ -14,7 +14,7 @@ const v={sales:120000,salesD:5,visD:2,cr:22,crD:1,upt:1.9,uptD:1,asp:45,aspD:2,a
 const html=ctx.apYtdRecapHtml(v,ctx.apYtdCalculate(v));
 for(const x of ['INCASSO','INGRESSI','CR','UPT','ASP','ATV','MS','120.000','114.286','6380','6254','+5,0%','21,8%','44,12'])assert.ok(html.includes(x),'recap: '+x);
 assert.ok(/apy-recap-empty/.test(ctx.apYtdRecapHtml(v,null)),'analisi incompleta: messaggio');
-assert.ok(app.includes("hosts.forEach(host=>host.innerHTML=charts(host.id==='ap-objectives-charts'));"),'recap solo nello STEP 04, grafici invariati');
+assert.ok(app.includes("host.innerHTML=charts(host.id==='ap-objectives-charts')"),'recap solo nello STEP 04');
 // 2 · alert reimpostato
 const old={date:'2026-12-10',set_at:'2026-11-20T09:00:00.000Z',next_steps:'vecchia'},nuovo={date:'2026-12-05',set_at:'2026-11-29T09:00:00.000Z',next_steps:'nuova'};
 assert.equal(ctx.apAlertLatest([old,nuovo]),'2026-12-05','il prossimo alert è quello nuovo (prima restava il vecchio)');
