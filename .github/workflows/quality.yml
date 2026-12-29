@@ -120,6 +120,8 @@ jobs:
         run: node scripts/test-overview-oggi-wop.mjs
       - name: Import negozi, intestazioni del format
         run: node scripts/test-import-negozi-intestazioni.mjs
+      - name: Action Plan, report Snowflake
+        run: node scripts/test-action-plan-snowflake.mjs
       - name: Negozi multi-DM e archivio comune
         run: node scripts/test-negozi-multidm.mjs
       - name: Disattiva per me

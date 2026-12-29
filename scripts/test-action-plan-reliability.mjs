@@ -27,7 +27,7 @@ const ctx={
  actionPlanDraftStoreId:'SYNTHETIC',actionPlanDraftObjectives:[],actionPlanCache:{plans:[]},actionPlanLoadSequence:0,actionPlanReportCache:null,
  $:(key)=>fields[key],
  apCaptureOpenObjectiveDraft(){},
- apYtdRead(){return {sales:1000}},
+ apYtdRead(){return {sales:1000}},apdSnapshot(){return {sales:1000}},apdEncode(o){return btoa(JSON.stringify(o))},
  apYtdCalculate(){return {valid:true}},
  actionPlanStatusKey:x=>x,
  btoa:s=>Buffer.from(s,'utf8').toString('base64'),

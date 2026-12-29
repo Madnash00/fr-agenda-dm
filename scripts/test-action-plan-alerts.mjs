@@ -14,9 +14,8 @@ vm.runInContext(guided.replace(/^const /gm,'var '),ctx);
 /* Data fissa: il test usa alert di novembre/dicembre 2026 e non deve dipendere dal giorno in cui gira. */
 vm.runInContext("apToday=function(){return '2026-11-23'}",ctx);
 
-// --- 1. TRAFFICO E CONVERSIONE: CR AC sotto INGRESSI, D CR a fianco ---
-assert.ok(app.includes("['02','Traffico e conversione',['visD','cr','crD']]"),'Ordine dei campi invariato');
-assert.ok(/apy-panel-traffic \.apy-grid>\.apy-field:nth-child\(2\)\{grid-column:1;grid-row:2\}/.test(css)&&/nth-child\(3\)\{grid-column:2;grid-row:2\}/.test(css),'CR AC sotto INGRESSI AC vs AP, D CR vs AP a fianco');
+// --- 1. dal 29/12/2026 i KPI non si digitano piu': i report arrivano da Snowflake ---
+assert.ok(!app.includes('data-apy-input')&&app.includes('id="apd-ytd"')&&app.includes('id="apd-period"'),'STEP 02 e 03: report al posto dei campi');
 
 // --- 2. MS in euro ---
 const v={sales:100000,salesD:5,visD:2,cr:20,crD:1,upt:1.6,uptD:3,asp:50,aspD:1,atv:80,atvD:4,ms:57,msD:5};
@@ -31,10 +30,6 @@ const neg=ctx.apYtdCalculate({...v,msD:-5});assert.ok(neg.impacts[6][1]<0,'MS in
 assert.ok(ctx.apYtdCalculate({...v,msD:0}).impacts[6][1]===0,'MS invariata: zero');
 const zero=ctx.apYtdCalculate({...v,ms:0,msD:-100+1e-9});assert.ok(zero,'MS AC a zero non rompe il calcolo');
 const incoerente=ctx.apYtdCalculate({...v,upt:1.2});assert.equal(incoerente.ms.consistent,false,'UPT troppo basso per quella MS: segnalato');
-const testo=ctx.apYtdMsExplain(v,d);
-assert.ok(testo.includes('57% degli scontrini con più di un pezzo, 43% con un pezzo solo')&&testo.includes('(= ASP)'),'La spiegazione dichiara il criterio');
-assert.ok(ctx.apYtdMsExplain({...v,upt:1.2},incoerente).includes('non sono coerenti'),'E avvisa se MS e UPT non tornano');
-assert.ok(app.includes("gli impatti non si sommano.</p>'+apYtdMsExplain(v,d)"),'Spiegazione sotto il grafico');
 
 // --- 3. KPI selezionabili ---
 assert.deepEqual([...ctx.AP_GUIDED_SELECTABLE],['cr','upt','asp','atv','ms'],'INCASSATO e INGRESSI non sono piu selezionabili');

@@ -57,6 +57,7 @@ execFileSync(process.execPath,['scripts/test-email-negozi.mjs'],{stdio:'inherit'
 execFileSync(process.execPath,['scripts/test-commenti-ferie.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-overview-oggi-wop.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-import-negozi-intestazioni.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['scripts/test-action-plan-snowflake.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-negozi-multidm.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-disattiva-per-me.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/test-negozio-unico.mjs'],{stdio:'inherit'});
@@ -73,8 +74,8 @@ const html=read('index.html');
 assert.ok(Buffer.byteLength(html,'utf8')<100000, 'HTML must remain compact; keep application assets external');
 assert.doesNotMatch(html,/<style(?:\s|>)/i,'Application CSS must be in the CSS asset');
 const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-assert.equal(scripts.length,8,'Expected seven ordered external scripts and one data-only seed script');
-for(const i of [0,1,2,3,4,5,6]) {
+assert.equal(scripts.length,9,'Expected eight ordered external scripts and one data-only seed script');
+for(const i of [0,1,2,3,4,5,6,7]) {
  assert.match(scripts[i][1],/\bdefer\b/,'Application script must use defer');
  assert.equal(scripts[i][2].trim(),'','Inline executable JS is forbidden');
 }
@@ -85,15 +86,16 @@ assert.ok(scripts[3][1].includes('ferie-dm.js'),'FERIE DM must load after app.js
 assert.ok(scripts[4][1].includes('briefing.js'),'BRIEFING must load after app.js, whose helpers (modali, PDF) it uses');
 assert.ok(scripts[5][1].includes('holiday-confirm.js'),'CONFERMA FERIE must load after app.js, whose helpers (modali, PDF) it uses');
 assert.ok(scripts[6][1].includes('personnel-hours.js'),'Personnel module must load after app.js');
-assert.match(scripts[7][1],/type="application\/json"/,'Expected inline JSON-only seed script');
-const seed=JSON.parse(scripts[7][2]);
+assert.ok(scripts[7][1].includes('action-plan-data.js'),'ACTION PLAN data module must load after app.js');
+assert.match(scripts[8][1],/type="application\/json"/,'Expected inline JSON-only seed script');
+const seed=JSON.parse(scripts[8][2]);
 for(const key of ['stores','users','events','audit','exports']) assert.ok(Array.isArray(seed[key]),'Missing seed field: '+key);
-for(const path of ['assets/css/app.css','assets/css/personnel-hours.css','assets/js/cloud-api.js','assets/js/app.js','assets/js/action-plan-guided.js','assets/js/ferie-dm.js','assets/js/holiday-confirm.js','assets/js/personnel-hours.js']) {
+for(const path of ['assets/css/app.css','assets/css/personnel-hours.css','assets/js/cloud-api.js','assets/js/app.js','assets/js/action-plan-guided.js','assets/js/ferie-dm.js','assets/js/holiday-confirm.js','assets/js/personnel-hours.js','assets/js/action-plan-data.js']) {
  assert.ok(existsSync(path),'Missing resource: '+path);
  assert.ok(statSync(path).size>100,'Empty asset: '+path);
  assert.ok(html.includes('./'+path+'?v='+fp(read(path))),'Stale cache version: '+path+'; run node scripts/bump-asset-versions.mjs');
 }
-for(const path of ['assets/js/cloud-api.js','assets/js/app.js','assets/js/action-plan-guided.js','assets/js/ferie-dm.js','assets/js/holiday-confirm.js','assets/js/personnel-hours.js'])execFileSync(process.execPath,['--check',path],{stdio:'pipe'});
+for(const path of ['assets/js/cloud-api.js','assets/js/app.js','assets/js/action-plan-guided.js','assets/js/ferie-dm.js','assets/js/holiday-confirm.js','assets/js/personnel-hours.js','assets/js/action-plan-data.js'])execFileSync(process.execPath,['--check',path],{stdio:'pipe'});
 const api=read('assets/js/cloud-api.js'),app=read('assets/js/app.js');
 for(const feature of ['function createAgendaApi(', 'window.agendaCloudApi=createAgendaApi('])assert.ok(api.includes(feature),'Cloud API feature missing: '+feature);
 for(const feature of ['async function boot()', 'function renderRMCalendar()', 'function renderHolidayConsolidated()', 'function applyRoleNavigation()', 'function showApp()'])assert.ok(app.includes(feature),'Existing app feature missing: '+feature);
@@ -237,7 +239,7 @@ assert.ok(read('assets/css/app.css').includes('.consolidated-period-highlight{di
 // YTD regression: original store permissions and shared Action Plan schema remain untouched.
 assert.ok(app.includes('function apYtdCalculate(v)')&&app.includes('function apYtdSetup(plan)'),'Store YTD analysis missing');
 assert.ok(app.includes("apYtdSetup(plan);renderActionPlanObjectivesDraft()"),'STORE analysis must open first');
-assert.ok(app.includes("btoa(JSON.stringify({...apYtdRead(),period:apYtdRead('app-')}))"),'YTD and Action Plan period must persist in the existing premise');
+assert.ok(app.includes("'\\n[APYTD1:'+apdEncode(apdSnapshot())+']'"),'YTD and Action Plan period must persist in the existing premise');
 assert.ok(!app.includes('actionPlanPdfWrap(plan.premise,premiseW-20,font)'),'PDF must omit structured YTD metadata');
 execFileSync(process.execPath,['scripts/test-action-plan-ytd-autoupdate.mjs'],{stdio:'inherit'});
 const calcCode=app.slice(app.indexOf('const AP_YTD_DEF='),app.indexOf('function actionPlanStore(id){'));
@@ -249,10 +251,11 @@ assert.ok(Math.abs(base.visitsAP-5000/.9)<1e-8&&Math.abs(base.ticketsAP-5000/.9*
 {const msAP=40/.95,k=(2-.6)/.4,atteso=(40-msAP)/100*1000*(k-1)*50;assert.ok(base.levers.length===7&&Math.abs(base.levers[6][1]+atteso)<1e-6&&Math.abs(base.impacts[6][1]-atteso)<1e-6,'MS must follow the documented multi-piece ticket rule');}
 
 // Action Plan: standalone period-analysis step must not overwrite historical YTD input.
-assert.ok(app.includes("periodSaved=saved.period&&typeof saved.period==='object'?saved.period:{}"),'Legacy YTD plans must open with a blank action-period analysis');
-assert.ok(app.includes("body('apy-',saved)")&&app.includes("body('app-',periodSaved)"),'Independent YTD and action-period input sets required');
-assert.ok(app.includes("apYtdRender('app-')")&&app.includes("apYtdCalculate(apYtdRead('app-'))"),'Action-period calculations and validation required');
-assert.ok(app.includes("period:apYtdRead('app-')"),'Action-period KPI values must persist independently of legacy YTD fields');
+const apData=read('assets/js/action-plan-data.js');
+assert.ok(!app.includes("body('apy-',saved)"),'I 13 campi manuali sono sostituiti dai report Snowflake');
+assert.ok(app.includes("apdFields('apy-')")&&app.includes("apdFields('app-')")&&app.includes('id="apd-ytd"')&&app.includes('id="apd-period"'),'Independent YTD and action-period reports required');
+assert.ok(apData.includes('Valori inseriti a mano'),'I vecchi piani manuali restano leggibili');
+assert.ok(app.includes("apYtdRead('app-')"),'Action-period KPI values must persist independently of YTD fields');
 assert.ok(app.includes('STEP 01 / 04')&&app.includes('STEP 02 / 04')&&app.includes('STEP 03 / 04')&&app.includes('STEP 04 / 04'),'Four-stage Action Plan workflow required');
 assert.ok(app.includes("document.getElementById('app-next').onclick")&&app.includes("document.getElementById('app-back').onclick"),'Back/forward navigation must be available on period analysis');
 assert.ok(read('assets/css/app.css').includes('.apy-workflow .apy-period-hero'),'Dedicated period-analysis presentation missing');
@@ -281,11 +284,11 @@ assert.ok(read('assets/css/app.css').includes('.apy-impact-chart')&&read('assets
 assert.ok(app.includes("details.id='ap-details-step'")&&app.includes("STEP 01 / 04 · DATI ACTION PLAN"),'Action Plan opens with metadata step');
 assert.ok(app.includes("id=\"apDetailsStore\"")&&app.includes("selector.querySelector('select').disabled=true"),'DM may select own store for new plan, but not transfer existing plan');
 assert.ok(app.includes('analysisGrid.append(analysisField)')&&app.includes('stage.insertBefore(analysisGrid'),'ANALISI remains in final step');
-assert.ok(app.includes('PERIODO ACTION PLAN<input id="apFraction" type="text" maxlength="60"'),'Action Plan accepts free period descriptions');
+assert.ok(app.includes('PERIODO ACTION PLAN<select id="apFraction" required>')&&app.includes("['Q1','Q2','Q3','Q4',"),'Il periodo Action Plan si sceglie tra Q1 e Q4; i periodi storici restano leggibili');
 assert.ok(app.includes("function apYtdRead(prefix='apy-')")&&app.includes("apYtdRead('app-')"),'KPI inputs remain connected');
 assert.ok(app.includes("function apYtdReviewCharts()")&&app.includes("id='ap-review-charts'"),'Final stage shows both YTD and AP charts');
-assert.ok(app.includes("g[0]==='02'?' apy-panel-traffic'"),'Traffic panel order preserved, with CR AC immediately before delta CR');
-assert.ok(app.includes("REPORT STORE REVIEW da inizio anno fino alla fine dell’ultimo mese consolidato."),'YTD source note visible');
+assert.ok(['PERFORMANCE','TEAM','STOCK','CLIENTI','CENTRO COMMERCIALE'].every(t=>apData.includes(t)),'I cinque report della PRE-ANALISI YTD devono esserci');
+assert.ok(apData.includes('Da inizio anno a pari giorni'),'YTD source note visible');
 assert.ok(app.includes('class="apy-impact-up"')&&app.includes('class="apy-impact-down"'),'Signed KPI bars use common horizontal zero line');
 assert.ok(read('assets/css/app.css').includes('#actionPlanForm .apy-review-charts')&&read('assets/css/app.css').includes('#actionPlanForm #apPremise{font-weight:400'),'Action Plan charts readable and ANALISI not bold');
 
