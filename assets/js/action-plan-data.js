@@ -72,35 +72,44 @@ function apdLeverHtml(x){const F=apdFmt[x.f],d=x.k==='alt'?null:apdDelta(x.ac,x.
 function apdBindBridge(root,b){root.querySelectorAll('[data-apd-lever]').forEach(el=>{const go=()=>{root.querySelectorAll('[data-apd-lever]').forEach(o=>{o.classList.toggle('is-active',o===el);o.setAttribute('aria-pressed',String(o===el))});const x=b.levers.find(l=>l.k===el.dataset.apdLever);root.querySelector('.apd-lever').innerHTML=apdLeverHtml(x)};el.onclick=go;el.onmouseenter=go;el.onfocus=go})}
 function apdPerfTakeaway(b){if(!b)return '';const s=b.levers.filter(x=>x.k!=='alt').sort((a,z)=>a.v-z.v),w=s[0],t=s[s.length-1];return (w.v<0?'La leva che pesa di più è <b>'+w.l+'</b> ('+apdKEur(w.v)+')':'Tutte le leve sono in crescita')+(t.v>0?(w.v<0?'; a sostenere il risultato è ':'; la più forte è ')+'<b>'+t.l+'</b> ('+apdKEur(t.v)+')':'')+'.'}
 
-/* TEAM */
+/* TEAM: periodo = mesi con ore importate, uguale per ore e venduto. Il livello non si mostra mai. */
+const APD_TEAM=[['Fatturato','sales','eur'],['SPH €','sph','d1',1],['Peso ore','ph','pc'],['Peso fatturato','ps','pc'],['Indice resa','ix','d2',2],['Scontrini','tickets','int'],['UPT','upt','d2',1],['ASP','asp','eur2',1],['ATV','atv','eur2',1],['MS','ms','pc',1]];
+function apdTeamPeriod(t){const m=Math.min(12,Math.max(1,Number(t.through_month)||1)),y=Number(t.year)||'';return {short:'gen'+(m>1?'–'+APD_MONTHS[m-1]:''),long:'1 gennaio – '+new Date(Date.UTC(y||2026,m,0)).getUTCDate()+' '+['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'][m-1]+(y?' '+y:''),m}}
+function apdTeamKpi(r){const n=k=>r&&r[k]!==null&&r[k]!==undefined&&apdOk(r[k])?Number(r[k]):null,s=n('sales'),t=n('tickets'),q=n('pieces'),h=n('hours');return {sales:s,tickets:t,hours:h,sph:h>0?apdDiv(s,h):null,upt:apdDiv(q,t),asp:apdDiv(s,q),atv:t?apdDiv(s,t):null,ms:apdDiv(n('multi'),t)}}
 function apdTeamHtml(D){
- const t={...(D.team||{})};t.through_month=Number(t.through_month)||1;t.rows=(t.rows||[]).map(r=>({...r,active_months:Number(r.active_months)||0}));
+ const t=D.team||{};
  if(!t.available)return ['','<div class="apd-empty"><b>Ore del team non ancora caricate.</b><br>La tabella compare quando il DM importa il file ORE PERSONALE (Straordinari Negozi).</div>'];
- const H=t.rows.reduce((n,r)=>n+r.hours,0),S=t.rows.reduce((n,r)=>n+(r.sales||0),0),sph=t.has_codes&&H?S/H:null,per='gen'+(t.through_month>1?'–'+APD_MONTHS[t.through_month-1]:'');
- const rows=t.rows.map(r=>{const p=r.sales!==null&&r.hours?r.sales/r.hours:null,ph=H?r.hours/H:null,ps=S&&r.sales!==null?r.sales/S:null,ix=apdDiv(ps,ph);
-  return {...r,p,ph,ps,ix,html:'<tr><th scope="row">'+esc(r.name)+'</th><td class="apd-l">'+(esc([r.role,r.level].filter(Boolean).join(' · '))||'—')+(r.active_months&&r.active_months<t.through_month?' <small>'+r.active_months+(r.active_months===1?' mese':' mesi')+'</small>':'')+'</td><td>'+apdN(r.hours)+'</td><td>'+(r.sales===null?'—':apdFmt.eur(r.sales))+'</td><td class="apd-d'+(p===null||sph===null?'':p>=sph?' is-up':' is-down')+'">'+(p===null?'—':apdN(p,1))+'</td><td>'+(ph===null?'—':apdFmt.pc(ph))+'</td><td>'+(ps===null?'—':apdFmt.pc(ps))+'</td><td class="apd-d'+(ix===null?'':ix>=1?' is-up':' is-down')+'">'+(ix===null?'—':apdN(ix,2))+'</td><td>'+(r.sales_ytd===null?'—':apdFmt.eur(r.sales_ytd))+'</td></tr>'}});
- const up=rows.filter(r=>r.ix!==null&&r.ix>=1).length,n=rows.filter(r=>r.ix!==null).length;
- const html='<div class="apd-scroll"><table class="apd-table apd-team"><thead><tr><th>Venditrice</th><th class="apd-l">Ruolo</th><th>Ore <small>'+per+'</small></th><th>Fatturato <small>'+per+'</small></th><th>SPH €</th><th>Peso ore</th><th>Peso fatturato</th><th>Indice resa</th><th>Fatturato <small>al '+esc(fmtDmy(D.as_of))+'</small></th></tr></thead><tbody>'+rows.map(r=>r.html).join('')
-  +'</tbody><tfoot><tr><th scope="row">Totale team</th><td></td><td>'+apdN(H)+'</td><td>'+(t.has_codes?apdFmt.eur(S):'—')+'</td><td>'+(sph===null?'—':apdN(sph,1))+'</td><td>100%</td><td>'+(t.has_codes?'100%':'—')+'</td><td>'+(t.has_codes?'1,00':'—')+'</td><td>'+(t.has_codes?apdFmt.eur(t.rows.reduce((a,r)=>a+(r.sales_ytd||0),0)):'—')+'</td></tr>'
-  +(t.district_sph?'<tr class="apd-dist"><th scope="row">Media distretto</th><td colspan="3"></td><td>'+apdN(t.district_sph,1)+'</td><td colspan="4"></td></tr>':'')+'</tfoot></table></div>'
-  +(t.has_codes?'':'<p class="apd-warn">Per vedere il fatturato per venditrice serve una nuova importazione del file ORE PERSONALE (dal DM, in Straordinari Negozi): l’app deve leggere i codici cassa.</p>')
-  +'<p class="apd-note">Indice resa = quota di fatturato ÷ quota di ore: sopra 1 la venditrice produce più del suo peso in ore. Ore dal file ORE PERSONALE, fatturato (venduto capi) da Snowflake sugli stessi mesi.'+(Math.abs(t.other_sales||0)>=300&&t.has_codes?' Altri codici cassa non abbinati: '+apdFmt.eur(t.other_sales)+', esclusi dalla tabella.':'')+'</p>';
- return [n?'<b>'+up+' su '+n+'</b> producono più del loro peso in ore'+(sph!==null&&t.district_sph?'. SPH negozio <b>'+apdN(sph,1)+' €</b> contro '+apdN(t.district_sph,1)+' € del distretto.':'.'):'',html];
+ const P=apdTeamPeriod({...t,year:t.year||String(D.as_of||'').slice(0,4)}),rows=(t.rows||[]).map(r=>({name:r.name,role:r.role,months:Number(r.active_months)||0,raw:r,...apdTeamKpi(r)}));
+ const add=k=>rows.reduce((n,r)=>n+(Number(r.raw[k])||0),0),any=k=>rows.some(r=>r.raw[k]!==null&&r.raw[k]!==undefined)?add(k):null;
+ const T=apdTeamKpi({hours:add('hours'),sales:t.has_codes?any('sales'):null,tickets:any('tickets'),pieces:any('pieces'),multi:any('multi')}),dt=t.district?apdTeamKpi(t.district):{sph:apdOk(t.district_sph)&&t.district_sph?Number(t.district_sph):null};
+ rows.forEach(r=>{r.ph=apdDiv(r.hours,T.hours);r.ps=apdDiv(r.sales,T.sales);r.ix=apdDiv(r.ps,r.ph)});
+ const F=(f,v)=>apdOk(v)?apdFmt[f](v):'—',cell=(r,[,k,f,c],tot)=>{const ref=c===2?1:T[k],v=r[k],cls=tot||!c||!apdOk(v)||!apdOk(ref)||Math.abs(v-ref)<ref*.0005?'':v>ref?' is-up':' is-down';return '<td'+(c&&!tot?' class="apd-d'+cls+'"':'')+'>'+F(f,v)+'</td>'};
+ const cols=APD_TEAM,up=rows.filter(r=>r.ix!==null&&r.ix>=1).length,n=rows.filter(r=>r.ix!==null).length,cov=apdOk(t.matched_sales)&&Number(t.store_sales)>0?Number(t.matched_sales)/Number(t.store_sales):null,tab=Number(t.tablet_sales)||0,rest=cov===null?0:Number(t.store_sales)-Number(t.matched_sales)-tab,miss=t.has_codes?rows.filter(r=>r.sales===null).map(r=>r.name):[];
+ const html='<p class="apd-period-ref">Periodo di riferimento: <b>'+esc(P.long)+'</b> · ore e venduto degli stessi mesi</p>'
+  +'<div class="apd-scroll"><table class="apd-table apd-team"><thead><tr><th>Venditrice</th><th class="apd-l">Ruolo</th><th>Ore</th>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'
+  +rows.map(r=>'<tr><th scope="row">'+esc(r.name)+'</th><td class="apd-l">'+(esc(r.role||'')||'—')+(r.months&&r.months<P.m?' <small>'+r.months+(r.months===1?' mese':' mesi')+'</small>':'')+'</td><td>'+F('int',r.hours)+'</td>'+cols.map(c=>cell(r,c)).join('')+'</tr>').join('')
+  +'</tbody><tfoot><tr><th scope="row">Totale team</th><td></td><td>'+F('int',T.hours)+'</td>'+cols.map(c=>cell({...T,ph:1,ps:T.sales===null?null:1,ix:T.sales===null?null:1},c,1)).join('')+'</tr>'
+  +(apdOk(dt.sph)?'<tr class="apd-dist"><th scope="row">Media distretto</th><td></td><td></td>'+cols.map(([,k,f,c])=>'<td>'+(c===1?F(f,dt[k]):'')+'</td>').join('')+'</tr>':'')+'</tfoot></table></div>'
+  +(t.has_codes?(miss.length?'<p class="apd-warn">Senza venduto perché il codice venditrice non è ancora nei file importati: '+miss.map(esc).join(', ')+'. Si completa da solo con il prossimo import FERIE o ORE PERSONALE.</p>':''):'<p class="apd-warn">In questo negozio quasi tutto il venduto passa da codici cassa non riconducibili alle singole venditrici: il dettaglio per persona non è disponibile.</p>')
+  +'<p class="apd-note">Indice resa = quota di fatturato ÷ quota di ore: sopra 1 la venditrice produce più del suo peso in ore. Verde e rosso: sopra o sotto la media del team. Venduto capi, senza gift card e acconti.'+(t.has_codes&&cov!==null?' Attribuito alle venditrici il '+apdFmt.pc(Math.min(1,cov))+' del venduto del negozio'+(tab>=300?'; tablet e senza codice '+apdFmt.eur(tab):'')+(rest>=300?'; altri codici cassa '+apdFmt.eur(rest):'')+'.':'')+'</p>';
+ return [n?'<b>'+up+' su '+n+'</b> producono più del loro peso in ore'+(apdOk(T.sph)&&apdOk(dt.sph)?'. SPH negozio <b>'+apdN(T.sph,1)+' €</b> contro '+apdN(dt.sph,1)+' € del distretto.':'.'):'',html];
 }
 
 /* STOCK */
 const APD_CATS=['JEANS','CAPOSPALLA','PIUMINI','ECOPELLE (GIACCA)','PANTALONI','GONNE','T-SHIRT','FELPA','MAGLIERIA','CAMICIA','ABITO','GIACCHE'];
 function apdStockHtml(D){
- const rows=(D.stock||[]).map(([t,g,v,v0,i,i0])=>({t,g,v,v0,i,i0,d:D.district?.s?.[t+'|'+g]||null})).filter(r=>r.v||r.v0||r.i-r.v||r.i0-r.v0);
+ const rows=(D.stock||[]).map(([t,g,v,v0,i,i0,e,e0])=>({t,g,v,v0,i,i0,e:Number(e)||0,e0:Number(e0)||0,d:D.district?.s?.[t+'|'+g]||null})).filter(r=>r.v||r.v0||r.i-r.v||r.i0-r.v0);
  if(!rows.length)return ['','<div class="apd-empty">Nessun dato di stock per la stagione in corso.</div>'];
  const ord=r=>{const n=APD_CATS.indexOf(r.g);return (r.t==='ABB'?0:100)+(n<0?50:n)};rows.sort((a,b)=>ord(a)-ord(b)||b.v-a.v);
  const nice=g=>g.toLowerCase().replace(/(^|[\s(·-])([a-zà-ù])/g,(m,p,c)=>p+c.toUpperCase());
- const sum=(f,l)=>{const s=rows.filter(f),k=q=>s.reduce((n,r)=>n+r[q],0),ds=Object.entries(D.district?.s||{}).filter(([key])=>f({t:key.split('|')[0]})).map(x=>x[1]);return {g:l,v:k('v'),v0:k('v0'),i:k('i'),i0:k('i0'),d:ds.length?[0,1,2,3].map(j=>ds.reduce((n,x)=>n+x[j],0)):null}};
- const line=(r,tot)=>{const so=r.i>0?r.v/r.i:null,so0=r.i0>0?r.v0/r.i0:null,sd=r.d&&r.d[2]>0?r.d[0]/r.d[2]:null,g=r.i-r.v,g0=r.i0-r.v0,dv=r.v0>0?apdDelta(r.v,r.v0):null,dg=g0>0?apdDelta(g,g0):null;
-  return '<tr'+(tot?' class="is-tot"':'')+'><th scope="row">'+esc(tot?r.g:nice(r.g))+'</th><td><b>'+apdN(r.v)+'</b></td><td>'+apdN(r.v0)+'</td><td class="apd-d'+apdCls(dv,1)+'">'+apdDeltaTxt(dv)+'</td><td class="apd-d'+(so===null||sd===null||Math.abs(so-sd)<.0005?'':so>sd?' is-up':' is-down')+'">'+(so===null?'—':apdFmt.pc(so))+'</td><td>'+(so0===null?'—':apdFmt.pc(so0))+'</td><td class="apd-dist">'+(sd===null?'—':apdFmt.pc(sd))+'</td><td><b>'+apdN(g)+'</b></td><td>'+apdDeltaTxt(dg)+'</td></tr>'};
+ const sum=(f,l)=>{const s=rows.filter(f),k=q=>s.reduce((n,r)=>n+r[q],0),ds=Object.entries(D.district?.s||{}).filter(([key])=>f({t:key.split('|')[0]})).map(x=>x[1]);return {g:l,e:k('e'),e0:k('e0'),v:k('v'),v0:k('v0'),i:k('i'),i0:k('i0'),d:ds.length?[0,1,2,3].map(j=>ds.reduce((n,x)=>n+x[j],0)):null}};
+ /* Peso economico: quota di ogni categoria sul venduto in euro della stagione. */
+ const TE=rows.reduce((n,r)=>n+r.e,0),TE0=rows.reduce((n,r)=>n+r.e0,0),hasE=TE>0;
+ const line=(r,tot)=>{const w=hasE?apdDiv(r.e,TE):null,w0=TE0>0?apdDiv(r.e0,TE0):null,dw=apdDelta(w,w0,1);const so=r.i>0?r.v/r.i:null,so0=r.i0>0?r.v0/r.i0:null,sd=r.d&&r.d[2]>0?r.d[0]/r.d[2]:null,g=r.i-r.v,g0=r.i0-r.v0,dv=r.v0>0?apdDelta(r.v,r.v0):null,dg=g0>0?apdDelta(g,g0):null;
+  return '<tr'+(tot?' class="is-tot"':'')+'><th scope="row">'+esc(tot?r.g:nice(r.g))+'</th><td><b>'+apdN(r.v)+'</b></td><td>'+apdN(r.v0)+'</td><td class="apd-d'+apdCls(dv,1)+'">'+apdDeltaTxt(dv)+'</td><td>'+(hasE?apdFmt.eur(r.e):'—')+'</td><td><b>'+(w===null?'—':apdFmt.pc(w))+'</b></td><td class="apd-d'+(r===T?'':apdCls(dw,1))+'">'+(r===T?'':apdDeltaTxt(dw,1))+'</td><td class="apd-d'+(so===null||sd===null||Math.abs(so-sd)<.0005?'':so>sd?' is-up':' is-down')+'">'+(so===null?'—':apdFmt.pc(so))+'</td><td>'+(so0===null?'—':apdFmt.pc(so0))+'</td><td class="apd-dist">'+(sd===null?'—':apdFmt.pc(sd))+'</td><td><b>'+apdN(g)+'</b></td><td>'+apdDeltaTxt(dg)+'</td></tr>'};
  const T=sum(()=>true,'TOTALE'),lag=rows.filter(r=>r.t==='ABB'&&r.i>=30&&r.d&&r.d[2]>0).map(r=>({g:nice(r.g),gap:r.v/r.i-r.d[0]/r.d[2],st:r.i-r.v})).map(r=>({...r,pz:-r.gap*(r.st)})).sort((a,b)=>b.pz-a.pz)[0];
  return [(lag&&lag.gap<0?'Il ritardo più pesante sul distretto è <b>'+lag.g+'</b>: sell-out '+apdSign(lag.gap*100,1,' pp')+' con '+apdN(lag.st)+' capi in giacenza.':'Sell-out in linea o sopra il distretto in tutte le categorie principali.'),
- '<div class="apd-scroll"><table class="apd-table apd-stock"><thead><tr><th>Categoria</th><th>Venduto AC</th><th>Venduto AP</th><th>AC vs AP</th><th>Sell-out AC</th><th>Sell-out AP</th><th class="apd-dist">Sell-out distretto</th><th>Giacenza AC</th><th>Giacenza vs AP</th></tr></thead><tbody>'+rows.map(r=>line(r)).join('')+line(sum(r=>r.t==='ABB','TOT ABBIGLIAMENTO'),1)+line(sum(r=>r.t!=='ABB','TOT ACCESSORI'),1)+line(T,1)+'</tbody></table></div><p class="apd-note">Pezzi della stagione '+esc(D.season?.label||'')+' contro '+esc(D.season?.prev||'')+' alla stessa data. Sell-out = venduto ÷ immesso in negozio, verde/rosso rispetto alla media del distretto. La giacenza comprende la merce in viaggio.</p>'];
+ '<div class="apd-scroll"><table class="apd-table apd-stock"><thead><tr><th>Categoria</th><th>Venduto AC</th><th>Venduto AP</th><th>AC vs AP</th><th>Venduto €</th><th>Peso € AC</th><th>Peso € vs AP</th><th>Sell-out AC</th><th>Sell-out AP</th><th class="apd-dist">Sell-out distretto</th><th>Giacenza AC</th><th>Giacenza vs AP</th></tr></thead><tbody>'+rows.map(r=>line(r)).join('')+line(sum(r=>r.t==='ABB','TOT ABBIGLIAMENTO'),1)+line(sum(r=>r.t!=='ABB','TOT ACCESSORI'),1)+line(T,1)+'</tbody></table></div><p class="apd-note">Pezzi della stagione '+esc(D.season?.label||'')+' contro '+esc(D.season?.prev||'')+' alla stessa data. Peso € = quota della categoria sul venduto in euro della stagione, vs AP in punti percentuali. Sell-out = venduto ÷ immesso in negozio, verde/rosso rispetto alla media del distretto. La giacenza comprende la merce in viaggio.</p>'];
 }
 
 /* CLIENTI */
@@ -188,7 +197,7 @@ function apdSectionHtml(k){
  else if(!D)body=apdStatusHtml();
  else if(k==='perf'){const x=D.perf?.YTD;if(!apdKpi(x,0))body='<div class="apd-empty">Nessuna vendita registrata da inizio anno.</div>';else{bridge=apdBridge(x);take=apdPerfTakeaway(bridge);body=apdPerfTable(x,D.district?.p?.YTD,D.district?.name)+'<p class="apd-note">'+(D.full?'Anno intero':'Da inizio anno')+' a pari giorni: stessi giorni della settimana, solo quelli in cui il negozio era aperto in entrambi gli anni. Media distretto sui negozi confrontabili; ore dai turni pianificati.</p>'+apdBridgeHtml(bridge,'ytd')}}
  else [take,body]=(k==='team'?apdTeamHtml:k==='stock'?apdStockHtml:apdClientiHtml)(D);
- return {bridge,html:'<section class="apd-card"><header><h4>'+(D?.full?s.h.replace('YTD','· '+apdYtdLabel(D)):s.h)+'</h4>'+(k==='centro'?'':apdAsOf(k==='stock'))+'</header>'+(k==='centro'||k==='stock'?'':apdYearNote())+(take?'<p class="apd-take">'+take+'</p>':'')+body+apdCommentHtml(k)+'</section>'};
+ return {bridge,html:'<section class="apd-card"><header><h4>'+(D?.full?s.h.replace('YTD','· '+apdYtdLabel(D)):s.h)+'</h4>'+(k==='centro'||k==='team'?'':apdAsOf(k==='stock'))+'</header>'+(k==='centro'||k==='stock'?'':apdYearNote())+(take?'<p class="apd-take">'+take+'</p>':'')+body+apdCommentHtml(k)+'</section>'};
 }
 function apdBind(host,b){
  host.querySelectorAll('[data-apd-comment]').forEach(t=>t.oninput=()=>{apdState.comments[t.dataset.apdComment]=t.value;document.querySelectorAll('[data-apd-tab="'+t.dataset.apdComment+'"]').forEach(x=>x.classList.toggle('has-comment',!!t.value.trim()))});
@@ -247,4 +256,13 @@ function apdAdminRefresh(){
  const poll=async()=>{try{const s=await window.agendaCloudApi.request('getActionPlanDataStatus',{check:true,__force:true});if(s?.batch&&s.batch!==before){apdAdmin.status=s;window.agendaCloudApi.clearDomain?.('actionPlan');done('Dati Action Plan aggiornati al '+fmtDmy(s.as_of)+'.');return}}catch(_){}
   if(Date.now()>end){done('Nessun nuovo dato ricevuto: controlla la pagina di aggiornamento.',true);return}apdAdmin.timer=setTimeout(poll,10000)};
  apdAdmin.timer=setTimeout(poll,15000);
+}
+
+/* DATA FINE = ultimo giorno del trimestre scelto; resta modificabile e si ricalcola solo se cambiano Q o ANNO. */
+function apdQuarterEnd(q,y){const n=/^Q([1-4])$/.exec(String(q||'').toUpperCase()),a=Number(y);return n&&a>=2020&&a<=2100?a+'-'+['03-31','06-30','09-30','12-31'][n[1]-1]:''}
+function apdWireEndDate(plan){
+ const f=apdHost('apFraction'),y=apdHost('apYear'),e=apdHost('apEndDate');if(!f||!y||!e||plan?.closed)return;
+ let last=f.value+'|'+y.value;const set=()=>{const k=f.value+'|'+y.value,v=apdQuarterEnd(f.value,y.value);if(k===last||!v)return;last=k;e.value=v;e.dispatchEvent(new Event('change'))};
+ if(!e.value&&!plan?.plan_id)e.value=apdQuarterEnd(f.value,y.value);
+ f.addEventListener('change',set);y.addEventListener('input',set);
 }

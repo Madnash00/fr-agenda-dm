@@ -2434,7 +2434,7 @@ function apYtdSetup(plan){
  document.getElementById('apy-back').onclick=()=>showStep(2);
  document.getElementById('ap-open-objectives').onclick=()=>{if(!document.getElementById('apPremise')?.value.trim()){toast('Compila ANALISI prima di procedere.',true);document.getElementById('apPremise')?.focus();return}showStep(4)};
  document.getElementById('ap-objectives-back').onclick=()=>{if(!document.querySelector('#actionObjectiveEditor .ap-guided-objective'))showStep(3)};
- apdInit(plan,saved);if(actionPlanDraftStoreId)apdLoad(actionPlanDraftStoreId);
+ apdWireEndDate(plan);apdInit(plan,saved);if(actionPlanDraftStoreId)apdLoad(actionPlanDraftStoreId);
  /* Un Action Plan gia' salvato si apre direttamente su STEP 04 · OBIETTIVI. */
  const startStep=plan?.plan_id&&!plan.is_draft&&String(document.getElementById('apPremise')?.value||'').trim()?4:0;
  showStep(startStep);

@@ -2886,6 +2886,8 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .modal.ap-fullpage #actionPlanForm .action-plan-modal-grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;background:#fff;border:1px solid #e3e6ea;border-radius:14px;padding:18px}
 .modal.ap-fullpage #actionPlanForm .action-plan-modal-grid label{font-size:11px}
 .modal.ap-fullpage #actionPlanForm .action-plan-modal-grid input,.modal.ap-fullpage #actionPlanForm .action-plan-modal-grid select,.modal.ap-fullpage #actionPlanForm .action-plan-modal-grid textarea{font-size:14px;padding:10px 12px}
+/* nei menu a tendina il bordo verticale interno tagliava la scritta */
+.modal.ap-fullpage #actionPlanForm .action-plan-modal-grid select{padding:0 30px 0 12px;line-height:1.3}
 /* stepper */
 .ap-stepper{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px}
 .ap-stepper ol{display:flex;gap:6px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
@@ -3436,6 +3438,7 @@ body:has(#loginView:not(.hidden)) #globalBusy{display:none!important}
 .apd-table tfoot th,.apd-table tfoot td,.apd-table .is-tot>*{font-weight:800;border-top:1px solid #dce3e8}.apd-table tfoot .apd-dist>*{font-weight:600;color:#68747f}
 #actionPlanForm .apd-note{font-size:11.5px;line-height:1.45;color:#68747f;margin:8px 0 0}
 #actionPlanForm .apd-year{margin:0 0 10px;padding:10px 12px;border:1px solid #d9e0e6;border-radius:9px;background:#f6f8fa;font-size:12.5px;line-height:1.45}
+.apd-period-ref{margin:0 0 8px;font-size:12.5px;color:#43505c}
 .apd-warn{font-size:12.5px;line-height:1.45;color:#7a4a00;background:#fff6e3;border-radius:10px;padding:9px 12px;margin:8px 0}
 .apd-empty{padding:22px 16px;text-align:center;color:#55616c;background:#f8fafb;border-radius:10px;font-size:13px;line-height:1.6}.apd-empty .btn{margin-top:8px}
 .apd-skeleton{display:grid;gap:10px}.apd-skeleton i{height:44px;border-radius:10px;background:linear-gradient(90deg,#eef1f4 25%,#f8fafb 50%,#eef1f4 75%);background-size:200% 100%;animation:apdShimmer 1.3s linear infinite}
